@@ -1,0 +1,7 @@
+Model: mmBERT-base
+Granularity: sentences
+Language Pair: la-gr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+15           *0.539*   *0.760*   *0.631*   *0.371*

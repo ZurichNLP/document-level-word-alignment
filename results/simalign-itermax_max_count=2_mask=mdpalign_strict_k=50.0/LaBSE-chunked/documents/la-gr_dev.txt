@@ -1,0 +1,7 @@
+Model: LaBSE-chunked
+Granularity: documents
+Language Pair: la-gr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+11           *0.366*   *0.343*   *0.354*   *0.645*

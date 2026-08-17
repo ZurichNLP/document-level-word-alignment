@@ -1,0 +1,7 @@
+Model: gpt-5.4-mini-2026-03-17
+Granularity: sentences
+Language Pair: en-ro
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+0            *0.552*   *0.574*   *0.563*   *0.437*

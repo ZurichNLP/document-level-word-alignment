@@ -1,0 +1,10 @@
+# Model: xlm-roberta-large
+# Granularity: sentences
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	9	0,829	0,914	0,869	0,139
+en-ja	19	0,436	0,332	0,377	0,623
+en-ro	10	0,891	0,729	0,802	0,198
+en-zh	14	0,694	0,773	0,731	0,269
+la-gr	16	0,506	0,642	0,566	0,436

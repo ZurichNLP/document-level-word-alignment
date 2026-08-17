@@ -1,0 +1,7 @@
+Model: gpt-5.4-mini-2026-03-17
+Granularity: documents
+Language Pair: en-fr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+0            *0.006*   *0.005*   *0.005*   *0.995*

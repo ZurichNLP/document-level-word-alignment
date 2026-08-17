@@ -1,0 +1,7 @@
+Model: mmBERT-base
+Granularity: documents
+Language Pair: en-zh
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+15           *0.857*   *0.728*   *0.787*   *0.212*

@@ -1,0 +1,7 @@
+Model: parallel-doc-simcse-mmbert-base-en-fr
+Granularity: documents
+Language Pair: en-fr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+15           *0.885*   *0.808*   *0.845*   *0.150*

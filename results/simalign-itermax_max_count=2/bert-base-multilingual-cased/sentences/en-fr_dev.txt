@@ -1,0 +1,7 @@
+Model: bert-base-multilingual-cased
+Granularity: sentences
+Language Pair: en-fr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+9            *0.890*   *0.959*   *0.923*   *0.087*

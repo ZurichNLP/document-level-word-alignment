@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Alignment Viewer</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#ffffff; --bg2:#f5f4f0; --bg3:#eeede8;
+  --text:#1a1a18; --text2:#5f5e5a; --text3:#888780;
+  --border:rgba(0,0,0,0.12); --border2:rgba(0,0,0,0.22);
+  --radius:8px;
+  --blue:#185FA5; --green:#0F6E56;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#1c1c1a; --bg2:#252522; --bg3:#2e2e2b;
+    --text:#e8e7e2; --text2:#a8a7a2; --text3:#6e6d69;
+    --border:rgba(255,255,255,0.1); --border2:rgba(255,255,255,0.2);
+    --blue:#7ab8f5; --green:#7dd3a8;
+  }
+}
+body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.5; }
+
+/* ── Drop screen ── */
+#drop-screen { padding:2.5rem 2rem; }
+.drop-title { font-size:15px; font-weight:500; color:var(--text2); margin-bottom:1.25rem; }
+.drop-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; max-width:560px; }
+.drop-zone {
+  border:1.5px dashed var(--border2); border-radius:var(--radius);
+  padding:1.75rem 1rem; text-align:center; cursor:pointer;
+  color:var(--text2); transition:background 0.15s; user-select:none;
+}
+.drop-zone.over, .drop-zone:hover { background:var(--bg2); }
+.drop-zone input { display:none; }
+.drop-zone svg { display:block; margin:0 auto 8px; opacity:0.4; }
+.drop-zone .dz-head { font-weight:500; font-size:13px; margin-bottom:3px; }
+.drop-zone .dz-sub  { font-size:11px; color:var(--text3); }
+
+/* ── App ── */
+#app { display:none; padding:1rem 1.25rem 3rem; }
+
+/* ── Nav ── */
+.nav-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:0.6rem; }
+.nav-btn {
+  background:transparent; border:0.5px solid var(--border2); border-radius:var(--radius);
+  color:var(--text); padding:3px 11px; cursor:pointer; font-size:12px;
+}
+.nav-btn:hover { background:var(--bg2); }
+.nav-btn:disabled { opacity:0.3; cursor:default; }
+.nav-info { font-size:12px; color:var(--text2); white-space:nowrap; }
+.nav-sep { color:var(--border2); font-size:12px; }
+
+/* ── Pred chips ── */
+.pred-chip {
+  display:inline-flex; align-items:center; gap:5px;
+  border:0.5px solid var(--border2); border-radius:var(--radius);
+  padding:3px 8px; font-size:11px; color:var(--text2);
+}
+.chip-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.chip-x { cursor:pointer; color:var(--text3); margin-left:2px; line-height:1; }
+.chip-x:hover { color:var(--text); }
+.add-pred-btn {
+  display:inline-flex; align-items:center; gap:4px;
+  border:1px dashed var(--border2); border-radius:var(--radius);
+  padding:3px 10px; font-size:11px; color:var(--text2); cursor:pointer;
+}
+.add-pred-btn:hover { background:var(--bg2); }
+.add-pred-btn input { display:none; }
+
+/* ── Stats ── */
+.stats-bar { display:flex; gap:14px; font-size:11px; color:var(--text2); flex-wrap:wrap; margin-bottom:0.75rem; }
+.stats-bar b { color:var(--text); }
+
+/* ── Alignment view ── */
+.align-wrap {
+  position:relative;
+  display:flex;
+  align-items:flex-start;
+  gap:0;
+  min-height:20px;
+}
+.word-col {
+  display:flex; flex-direction:column; gap:2px;
+  z-index:1; min-width:120px; max-width:320px;
+}
+.word-col.src { align-items:flex-end; }
+.word-col.tgt { align-items:flex-start; }
+.mid-gap { flex:1; min-width:80px; max-width:220px; }
+
+.word-chip {
+  display:inline-flex; align-items:baseline; gap:3px;
+  padding:2px 7px; border-radius:5px; font-size:13px;
+  cursor:pointer; border:1px solid transparent;
+  white-space:nowrap; transition:background 0.08s, border-color 0.08s;
+  position:relative; z-index:2; user-select:none;
+}
+.word-chip:hover { background:var(--bg3); }
+.word-chip.hl-word { background:var(--bg3); border-color:var(--border2); }
+.word-chip.pinned  { background:var(--bg3); border-color:var(--blue); }
+.word-idx { font-size:9px; color:var(--text3); }
+
+#align-svg {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events:none; overflow:visible; z-index:0;
+}
+
+/* ── Legend ── */
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--text2); margin-top:0.75rem; }
+.leg-item { display:flex; align-items:center; gap:5px; }
+.leg-line { width:22px; height:2px; border-radius:1px; display:inline-block; }
+.leg-dash { width:22px; height:0; border-top:2px dashed; display:inline-block; }
+
+/* ── Sent ID ── */
+.sent-id { font-size:10px; color:var(--text3); margin-bottom:0.4rem; font-family:monospace; }
+</style>
+</head>
+<body>
+
+<!-- ── Drop screen ─────────────────────────────────────────────────────────── -->
+<div id="drop-screen">
+  <p class="drop-title">Word Alignment Viewer</p>
+  <div class="drop-grid">
+    <label class="drop-zone" id="gold-zone">
+      <input type="file" id="gold-input" accept=".json,.jsonl">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      <div class="dz-head">Gold alignments</div>
+      <div class="dz-sub">JSONL · text_a, text_b, sure_align</div>
+    </label>
+    <label class="drop-zone" id="pred-zone-init">
+      <input type="file" id="pred-input-init" accept=".json,.jsonl" multiple>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <div class="dz-head">Predictions (optional)</div>
+      <div class="dz-sub">JSONL · pred_align, matched by sent_id</div>
+    </label>
+  </div>
+</div>
+
+<!-- ── App ─────────────────────────────────────────────────────────────────── -->
+<div id="app">
+  <div class="nav-bar">
+    <!-- Doc nav -->
+    <button class="nav-btn" id="doc-prev">&#8592;</button>
+    <span class="nav-info" id="doc-info"></span>
+    <button class="nav-btn" id="doc-next">&#8594;</button>
+    <span class="nav-sep">|</span>
+    <!-- Sent nav -->
+    <button class="nav-btn" id="sent-prev">&#8592;</button>
+    <span class="nav-info" id="sent-info"></span>
+    <button class="nav-btn" id="sent-next">&#8594;</button>
+    <span style="flex:1"></span>
+    <!-- Pred files -->
+    <div id="pred-chips" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"></div>
+    <label class="add-pred-btn">
+      <input type="file" id="pred-input-add" accept=".json,.jsonl" multiple>
+      + predictions
+    </label>
+  </div>
+
+  <div class="sent-id" id="sent-id-label"></div>
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <div class="align-wrap" id="align-wrap">
+    <div class="word-col src" id="src-col"></div>
+    <div class="mid-gap"></div>
+    <div class="word-col tgt" id="tgt-col"></div>
+    <svg id="align-svg"></svg>
+  </div>
+
+  <div class="legend" id="legend"></div>
+</div>
+
+<script>
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+// ── Palette ───────────────────────────────────────────────────────────────────
+const PRED_COLORS = isDark
+  ? ['#c97df5','#f5c47d','#ed93b1','#7ab8f5','#7dd3a8','#f0d070']
+  : ['#7B2FBE','#854F0B','#993556','#185FA5','#0F6E56','#7a5c00'];
+
+const C_SURE     = isDark ? '#7ab8f5' : '#185FA5';
+const C_POSSIBLE = isDark ? '#88aacc' : '#5580aa';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let docGroups = [];          // [{docId, sentences:[record,...]}]
+let predFiles = [];          // [{name, color, map: Map<sent_id, [i,j][]>}]
+let docIdx = 0, sentIdx = 0;
+let pinSide = null, pinIdx = null;  // pinned word (null = none)
+
+// Current render state (for redraw on pin/hover)
+let curRec = null, curPreds = [];
+
+// ── Parse helpers ─────────────────────────────────────────────────────────────
+function parseJSONL(text) {
+  return text.trim().split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+}
+
+function parsePairs(val) {
+  if (!val) return [];
+  // Array of [i,j] or {0:i,1:j} pairs
+  if (Array.isArray(val)) return val.map(p => [+p[0], +p[1]]);
+  // String "i-j i-j ..."
+  return String(val).trim().split(/\s+/).flatMap(s => {
+    const m = s.match(/^(\d+)-(\d+)$/);
+    return m ? [[+m[1], +m[2]]] : [];
+  });
+}
+
+function groupByDoc(records) {
+  const map = new Map();
+  for (const r of records) {
+    const k = r.doc_id ?? r.sent_id ?? '?';
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(r);
+  }
+  return [...map.entries()].map(([docId, sentences]) => ({ docId, sentences }));
+}
+
+function sentKey(rec) { return rec.sent_id ?? rec.doc_id ?? null; }
+
+// ── File loading ──────────────────────────────────────────────────────────────
+function loadGold(file) {
+  readText(file, text => {
+    const records = parseJSONL(text);
+    docGroups = groupByDoc(records);
+    docIdx = 0; sentIdx = 0;
+    document.getElementById('drop-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    render();
+  });
+}
+
+function loadPred(file) {
+  const color = PRED_COLORS[predFiles.length % PRED_COLORS.length];
+  readText(file, text => {
+    const records = parseJSONL(text);
+    const map = new Map();
+    for (const r of records) {
+      const k = sentKey(r);
+      if (!k) continue;
+      const pairs = parsePairs(r.pred_align ?? r.sure_align ?? '');
+      map.set(k, pairs);
+    }
+    const name = file.name.replace(/\.[^.]+$/, '');
+    predFiles.push({ name, color, map });
+    renderPredChips();
+    if (curRec) render();
+  });
+}
+
+function readText(file, cb) {
+  const r = new FileReader();
+  r.onload = e => cb(e.target.result);
+  r.readAsText(file);
+}
+
+// ── Pred chip bar ─────────────────────────────────────────────────────────────
+function renderPredChips() {
+  const el = document.getElementById('pred-chips');
+  el.innerHTML = '';
+  predFiles.forEach((pf, i) => {
+    const c = document.createElement('div');
+    c.className = 'pred-chip';
+    c.innerHTML = `<span class="chip-dot" style="background:${pf.color}"></span>`
+      + `<span title="${pf.name}">${pf.name.length > 22 ? pf.name.slice(0,20)+'…' : pf.name}</span>`
+      + `<span class="chip-x">×</span>`;
+    c.querySelector('.chip-x').onclick = () => { predFiles.splice(i,1); renderPredChips(); if(curRec) drawLines(); };
+    el.appendChild(c);
+  });
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function updateNav() {
+  const ng = docGroups.length;
+  const g  = docGroups[docIdx] ?? { docId:'', sentences:[] };
+  const ns = g.sentences.length;
+  document.getElementById('doc-info').textContent  = `Doc ${docIdx+1} / ${ng}`;
+  document.getElementById('sent-info').textContent = `Sent ${sentIdx+1} / ${ns}`;
+  document.getElementById('doc-prev').disabled  = docIdx === 0;
+  document.getElementById('doc-next').disabled  = docIdx === ng-1;
+  document.getElementById('sent-prev').disabled = sentIdx === 0;
+  document.getElementById('sent-next').disabled = sentIdx === ns-1;
+}
+
+// ── Main render ───────────────────────────────────────────────────────────────
+function render() {
+  if (!docGroups.length) return;
+  pinSide = null; pinIdx = null;
+
+  const rec = docGroups[docIdx].sentences[sentIdx];
+  curRec = rec;
+  updateNav();
+
+  const key    = sentKey(rec);
+  const wordsA = (rec.text_a ?? '').split(/\s+/).filter(Boolean);
+  const wordsB = (rec.text_b ?? '').split(/\s+/).filter(Boolean);
+
+  const sureSet     = new Set(parsePairs(rec.sure_align     ?? '').map(([i,j])=>`${i}-${j}`));
+  const possibleSet = new Set(parsePairs(rec.possible_align ?? '').map(([i,j])=>`${i}-${j}`));
+  curPreds = predFiles.map(pf => ({ color:pf.color, name:pf.name, pairs: pf.map.get(key) ?? [] }));
+
+  // Sent ID label
+  document.getElementById('sent-id-label').textContent = key ? `sent_id: ${key}` : '';
+
+  // Stats
+  const statsEl = document.getElementById('stats-bar');
+  statsEl.innerHTML = `<span><b>${wordsA.length}</b> src words</span>`
+    + `<span><b>${wordsB.length}</b> tgt words</span>`
+    + `<span><b>${sureSet.size}</b> sure</span>`
+    + (possibleSet.size ? `<span><b>${possibleSet.size}</b> possible</span>` : '')
+    + curPreds.map(pp =>
+        `<span><b style="color:${pp.color}">${pp.pairs.length}</b> ${pp.name}</span>`
+      ).join('');
+
+  // Legend
+  const legEl = document.getElementById('legend');
+  legEl.innerHTML = `<div class="leg-item"><span class="leg-line" style="background:${C_SURE}"></span>sure</div>`
+    + (possibleSet.size ? `<div class="leg-item"><span class="leg-dash" style="border-color:${C_POSSIBLE}"></span>possible</div>` : '')
+    + curPreds.map(pp =>
+        `<div class="leg-item"><span class="leg-line" style="background:${pp.color}"></span>${pp.name}</div>`
+      ).join('');
+
+  // Build word columns
+  const srcCol = document.getElementById('src-col');
+  const tgtCol = document.getElementById('tgt-col');
+  srcCol.innerHTML = '';
+  tgtCol.innerHTML = '';
+
+  function makeChip(word, idx, side) {
+    const chip = document.createElement('span');
+    chip.className = 'word-chip';
+    chip.dataset.side = side;
+    chip.dataset.idx  = idx;
+    chip.innerHTML = `${escHtml(word)}<span class="word-idx">${idx}</span>`;
+    chip.addEventListener('mouseenter', () => onHover(side, idx));
+    chip.addEventListener('mouseleave', onLeave);
+    chip.addEventListener('click', () => onPin(side, idx));
+    return chip;
+  }
+
+  wordsA.forEach((w, i) => srcCol.appendChild(makeChip(w, i, 'src')));
+  wordsB.forEach((w, j) => tgtCol.appendChild(makeChip(w, j, 'tgt')));
+
+  // Store alignment sets on window for access in hover handlers
+  window._sure     = sureSet;
+  window._possible = possibleSet;
+
+  requestAnimationFrame(drawLines);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── SVG line drawing ──────────────────────────────────────────────────────────
+function drawLines(hlSide, hlIdx) {
+  // hlSide/hlIdx: if set, dim lines not touching that word
+  const container = document.getElementById('align-wrap');
+  const svg       = document.getElementById('align-svg');
+  const cr        = container.getBoundingClientRect();
+  svg.innerHTML   = '';
+
+  const highlight = hlSide != null && hlIdx != null;
+
+  function pt(el, side) {
+    const r = el.getBoundingClientRect();
+    return [
+      (side === 'src' ? r.right : r.left) - cr.left,
+      (r.top + r.height / 2) - cr.top,
+    ];
+  }
+
+  function srcEl(i) { return document.querySelector(`.word-col.src [data-idx="${i}"]`); }
+  function tgtEl(j) { return document.querySelector(`.word-col.tgt [data-idx="${j}"]`); }
+
+  function pairTouches(i, j) {
+    if (!highlight) return true;
+    if (hlSide === 'src') return i === hlIdx;
+    return j === hlIdx;
+  }
+
+  function addLine(x1, y1, x2, y2, color, dashed, active) {
+    const cx  = (x1 + x2) / 2;
+    const el  = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', `M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2},${y2}`);
+    el.setAttribute('stroke', color);
+    el.setAttribute('fill',   'none');
+    el.setAttribute('stroke-width', active ? '2' : '1.3');
+    el.setAttribute('opacity', highlight ? (active ? '0.85' : '0.10') : '0.55');
+    if (dashed) el.setAttribute('stroke-dasharray', '4 3');
+    svg.appendChild(el);
+  }
+
+  function drawSet(set, color, dashed) {
+    for (const key of set) {
+      const [i, j] = key.split('-').map(Number);
+      const se = srcEl(i), te = tgtEl(j);
+      if (!se || !te) continue;
+      const [x1,y1] = pt(se,'src'), [x2,y2] = pt(te,'tgt');
+      addLine(x1,y1,x2,y2, color, dashed, pairTouches(i,j));
+    }
+  }
+
+  // Draw order: possible (back), sure, predictions (front)
+  drawSet(window._possible ?? new Set(), C_POSSIBLE, true);
+  drawSet(window._sure     ?? new Set(), C_SURE,     false);
+  for (const pp of curPreds) {
+    for (const [i,j] of pp.pairs) {
+      const se = srcEl(i), te = tgtEl(j);
+      if (!se || !te) continue;
+      const [x1,y1] = pt(se,'src'), [x2,y2] = pt(te,'tgt');
+      addLine(x1,y1,x2,y2, pp.color, false, pairTouches(i,j));
+    }
+  }
+}
+
+// ── Hover / pin ───────────────────────────────────────────────────────────────
+function connectedOn(side, idx) {
+  // Returns sets of {src: Set<int>, tgt: Set<int>} connected to (side, idx)
+  const out = { src: new Set(), tgt: new Set() };
+  out[side].add(idx);
+
+  const allPairs = [
+    ...[...(window._sure     ?? [])].map(k => k.split('-').map(Number)),
+    ...[...(window._possible ?? [])].map(k => k.split('-').map(Number)),
+    ...(curPreds ?? []).flatMap(pp => pp.pairs),
+  ];
+  for (const [i,j] of allPairs) {
+    if (side === 'src' && i === idx) out.tgt.add(j);
+    if (side === 'tgt' && j === idx) out.src.add(i);
+  }
+  return out;
+}
+
+function applyWordHighlight(side, idx, cls) {
+  const conn = connectedOn(side, idx);
+  document.querySelectorAll('.word-chip').forEach(c => {
+    c.classList.remove('hl-word');
+    const s = c.dataset.side, n = +c.dataset.idx;
+    if (conn[s]?.has(n)) c.classList.add(cls);
+  });
+}
+
+function clearWordHighlight() {
+  document.querySelectorAll('.word-chip').forEach(c => c.classList.remove('hl-word','pinned'));
+}
+
+function onHover(side, idx) {
+  if (pinSide != null) return;  // pinned — don't react to hover
+  applyWordHighlight(side, idx, 'hl-word');
+  drawLines(side, idx);
+}
+
+function onLeave() {
+  if (pinSide != null) return;
+  clearWordHighlight();
+  drawLines();
+}
+
+function onPin(side, idx) {
+  if (pinSide === side && pinIdx === idx) {
+    // Unpin
+    pinSide = null; pinIdx = null;
+    clearWordHighlight();
+    drawLines();
+  } else {
+    pinSide = side; pinIdx = idx;
+    clearWordHighlight();
+    applyWordHighlight(side, idx, 'pinned');
+    drawLines(side, idx);
+  }
+}
+
+// ── Event wiring ──────────────────────────────────────────────────────────────
+function setupDrop(zoneId, inputId, handler, multi) {
+  const zone  = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('over');
+    const files = [...e.dataTransfer.files];
+    (multi ? files : files.slice(0,1)).forEach(handler);
+  });
+  input.addEventListener('change', e => {
+    [...e.target.files].forEach(handler);
+    e.target.value = '';
+  });
+}
+
+setupDrop('gold-zone',      'gold-input',      loadGold, false);
+setupDrop('pred-zone-init', 'pred-input-init', loadPred, true);
+document.getElementById('pred-input-add').addEventListener('change', e => {
+  [...e.target.files].forEach(loadPred); e.target.value = '';
+});
+
+document.getElementById('doc-prev').addEventListener('click',  () => { if(docIdx>0){docIdx--;sentIdx=0;render();} });
+document.getElementById('doc-next').addEventListener('click',  () => { if(docIdx<docGroups.length-1){docIdx++;sentIdx=0;render();} });
+document.getElementById('sent-prev').addEventListener('click', () => { if(sentIdx>0){sentIdx--;render();} });
+document.getElementById('sent-next').addEventListener('click', () => { if(sentIdx<docGroups[docIdx].sentences.length-1){sentIdx++;render();} });
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName==='INPUT') return;
+  if (e.key==='ArrowRight') document.getElementById('sent-next').click();
+  if (e.key==='ArrowLeft')  document.getElementById('sent-prev').click();
+  if (e.key==='ArrowDown')  document.getElementById('doc-next').click();
+  if (e.key==='ArrowUp')    document.getElementById('doc-prev').click();
+});
+
+window.addEventListener('resize', () => { if (curRec) drawLines(pinSide, pinIdx); });
+</script>
+</body>
+</html>

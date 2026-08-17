@@ -1,0 +1,8 @@
+Model: EuroBERT-610m
+Granularity: sentences
+Language Pair: en-zh
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+9            *0.629*   *0.758*   *0.688*   *0.313*
+19             0.542     0.669     0.599     0.402

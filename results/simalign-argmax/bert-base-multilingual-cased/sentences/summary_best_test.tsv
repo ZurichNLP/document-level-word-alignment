@@ -1,0 +1,6 @@
+# Model: bert-base-multilingual-cased
+# Granularity: sentences
+# Split: test
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-cz	8	0,873	0,830	0,851	0,148

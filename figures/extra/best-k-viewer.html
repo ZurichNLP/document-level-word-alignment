@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Best-k Results Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root {
+  --bg:#ffffff; --bg2:#f5f4f0; --bg3:#eeede8;
+  --text:#1a1a18; --text2:#5f5e5a; --text3:#888780;
+  --border:rgba(0,0,0,0.12); --border2:rgba(0,0,0,0.22);
+  --radius:8px; --radius-lg:12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#1c1c1a; --bg2:#252522; --bg3:#2e2e2b;
+    --text:#e8e7e2; --text2:#a8a7a2; --text3:#6e6d69;
+    --border:rgba(255,255,255,0.1); --border2:rgba(255,255,255,0.2);
+  }
+}
+body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+
+.drop-zone {
+  border:1.5px dashed var(--border2); border-radius:var(--radius-lg);
+  padding:4rem 2rem; text-align:center; cursor:pointer;
+  color:var(--text2); margin:3rem; transition:background 0.15s;
+}
+.drop-zone:hover, .drop-zone.drag-over { background:var(--bg2); }
+.drop-zone h2 { font-size:1.1rem; font-weight:600; margin-bottom:0.4rem; }
+.drop-zone p  { font-size:0.85rem; }
+
+#viewer { display:none; padding:1.5rem; max-width:1400px; margin:0 auto; }
+
+.top-bar {
+  display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
+  background:var(--bg2); border-radius:var(--radius);
+  padding:0.7rem 1rem; margin-bottom:1.2rem;
+}
+.top-bar label { font-size:0.82rem; color:var(--text2); display:flex; align-items:center; gap:0.4rem; }
+.top-bar select {
+  padding:0.25rem 0.5rem; border:1px solid var(--border2);
+  border-radius:5px; background:var(--bg); color:var(--text);
+  font-size:0.82rem; cursor:pointer;
+}
+.top-bar .file-name { font-size:0.78rem; color:var(--text3); margin-left:auto; }
+
+.charts-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:1rem;
+}
+@media (max-width:800px) { .charts-grid { grid-template-columns:1fr; } }
+
+.chart-card {
+  background:var(--bg2); border-radius:var(--radius);
+  padding:1rem 1rem 0.5rem;
+}
+.chart-card h3 {
+  font-size:0.78rem; font-weight:600; text-transform:uppercase;
+  letter-spacing:0.06em; color:var(--text3); margin-bottom:0.5rem;
+}
+
+.legend {
+  display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1rem;
+  font-size:0.78rem; color:var(--text2);
+}
+.legend-item { display:flex; align-items:center; gap:0.3rem; }
+.legend-swatch { width:11px; height:11px; border-radius:2px; }
+</style>
+</head>
+<body>
+
+<div class="drop-zone" id="drop-zone">
+  <h2>Drop best_k_summary_dev.tsv here</h2>
+  <p>or click to select</p>
+  <input type="file" id="file-input" accept=".tsv" style="display:none">
+</div>
+
+<div id="viewer">
+  <div class="top-bar">
+    <label>Method <select id="sel-method"></select></label>
+    <label>Mask <select id="sel-mask"></select></label>
+    <label>Model <select id="sel-model"></select></label>
+    <label>Granularity <select id="sel-gran"></select></label>
+    <label style="margin-left:0.5rem;border-left:1px solid var(--border2);padding-left:1rem">
+      Group by
+      <select id="sel-groupby">
+        <option value="model">Model</option>
+        <option value="mask">Mask</option>
+        <option value="method_mask">Method + Mask</option>
+        <option value="lang_pair">Lang pair</option>
+      </select>
+    </label>
+    <span class="file-name" id="file-name"></span>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card"><h3>F1</h3><canvas id="chart-F1"></canvas></div>
+    <div class="chart-card"><h3>AER <span style="font-weight:400;font-size:0.72rem">(lower is better)</span></h3><canvas id="chart-AER"></canvas></div>
+    <div class="chart-card"><h3>Precision</h3><canvas id="chart-Precision"></canvas></div>
+    <div class="chart-card"><h3>Recall</h3><canvas id="chart-Recall"></canvas></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="chart-card" style="margin-top:1rem;grid-column:1/-1">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem">
+      <h3>Best-k frequency</h3>
+      <label style="font-size:0.82rem;color:var(--text2);display:flex;align-items:center;gap:0.4rem">
+        Break down by
+        <select id="sel-freq-groupby" style="padding:0.2rem 0.4rem;border:1px solid var(--border2);border-radius:5px;background:var(--bg);color:var(--text);font-size:0.82rem">
+          <option value="">None</option>
+          <option value="method">Method</option>
+          <option value="mask">Mask</option>
+          <option value="model">Model</option>
+          <option value="lang_pair">Lang pair</option>
+        </select>
+      </label>
+    </div>
+    <canvas id="chart-freq"></canvas>
+  </div>
+</div>
+
+<script>
+let allRows = [];
+const charts = {};
+
+const PALETTE = [
+  '#3b82f6','#f59e0b','#10b981','#ef4444','#8b5cf6',
+  '#ec4899','#06b6d4','#84cc16','#f97316','#6366f1'
+];
+const lpColor = (() => {
+  const cache = {};
+  let i = 0;
+  return lp => { if (!cache[lp]) cache[lp] = PALETTE[i++ % PALETTE.length]; return cache[lp]; };
+})();
+
+function parseNum(s) { return parseFloat((s || '0').replace(',', '.')); }
+
+function parseTSV(text) {
+  const rows = [];
+  let headerSeen = false;
+  for (const line of text.split('\n')) {
+    const raw = line.trim();
+    if (!raw || raw.startsWith('#')) continue;
+    if (!headerSeen) { headerSeen = true; continue; }
+    const p = raw.split('\t');
+    if (p.length < 11) continue;
+    rows.push({
+      method:      p[0], mask:  p[1], model:      p[2],
+      granularity: p[3], lang_pair: p[4],
+      best_k:      p[5], best_layer: p[6],
+      Precision: parseNum(p[7]), Recall: parseNum(p[8]),
+      F1:        parseNum(p[9]), AER:    parseNum(p[10]),
+      best: (p[11] || '').trim() === '*',
+    });
+  }
+  return rows;
+}
+
+function populateSelect(id, values, allLabel) {
+  const sel = document.getElementById(id);
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>` +
+    [...values].sort().map(v => `<option value="${v}">${v}</option>`).join('');
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  sel.onchange = render;
+}
+
+function populate() {
+  populateSelect('sel-method', new Set(allRows.map(r => r.method)),      'All methods');
+  populateSelect('sel-mask',   new Set(allRows.map(r => r.mask)),        'All masks');
+  populateSelect('sel-model',  new Set(allRows.map(r => r.model)),       'All models');
+  populateSelect('sel-gran',   new Set(allRows.map(r => r.granularity)), 'All granularities');
+  document.getElementById('sel-groupby').onchange   = render;
+  document.getElementById('sel-freq-groupby').onchange = render;
+}
+
+function filtered() {
+  const m = document.getElementById('sel-method').value;
+  const k = document.getElementById('sel-mask').value;
+  const d = document.getElementById('sel-model').value;
+  const g = document.getElementById('sel-gran').value;
+  return allRows.filter(r =>
+    (!m || r.method === m) && (!k || r.mask === k) &&
+    (!d || r.model  === d) && (!g || r.granularity === g)
+  );
+}
+
+function groupLabel(row, groupBy) {
+  switch (groupBy) {
+    case 'model':    return row.model;
+    case 'mask':     return row.mask;
+    case 'lang_pair': return row.lang_pair;
+    case 'method_mask': {
+      const meth = row.method.replace('simalign-', '').replace('_max_count=2', '');
+      return `${meth} / ${row.mask}`;
+    }
+  }
+}
+
+// colour dimension is always lang_pair when groupBy != lang_pair, else model
+function colorDim(row, groupBy) {
+  return groupBy === 'lang_pair' ? row.model : row.lang_pair;
+}
+
+function buildChart(metric, rows, xLabels, colorLabels, groupBy) {
+  const higherBetter = metric !== 'AER';
+
+  const datasets = colorLabels.map(cl => {
+    const color   = lpColor(cl);
+    const data    = [];
+    const rowData = [];
+    for (const xl of xLabels) {
+      const matching = rows.filter(r =>
+        groupLabel(r, groupBy) === xl && colorDim(r, groupBy) === cl
+      );
+      if (!matching.length) { data.push(null); rowData.push(null); continue; }
+      const best = matching.reduce((b, r) =>
+        (higherBetter ? r[metric] > b[metric] : r[metric] < b[metric]) ? r : b
+      );
+      data.push(best[metric]);
+      rowData.push(best);
+    }
+    return { label: cl, data, rowData, backgroundColor: color + 'bb', borderColor: color, borderWidth: 1 };
+  });
+
+  // always destroy and recreate so tooltip closure stays fresh
+  if (charts[metric]) { charts[metric].destroy(); }
+
+  charts[metric] = new Chart(document.getElementById('chart-' + metric), {
+    type: 'bar',
+    data: { labels: xLabels, datasets },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => items[0].label,
+            label: item => {
+              const r = item.chart.data.datasets[item.datasetIndex].rowData[item.dataIndex];
+              if (!r) return '';
+              const val  = item.parsed.y;
+              const star = r.best ? ' ★' : '';
+              return `${colorDim(r, groupBy)}: ${val.toFixed(3)}${star}` +
+                `  (k=${r.best_k}, layer=${r.best_layer}, ${r.method} / ${r.mask} / ${r.model})`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { maxRotation: 40, font: { size: 10 } } },
+        y: { min: 0, max: 1, reverse: !higherBetter, ticks: { stepSize: 0.1 } }
+      }
+    }
+  });
+}
+
+function buildFreqChart(rows) {
+  const breakdown = document.getElementById('sel-freq-groupby').value;
+
+  // k values sorted numerically
+  const kNums   = [...new Set(rows.map(r => parseNum(r.best_k)))].sort((a, b) => a - b);
+  const kLabels = kNums.map(String);
+
+  let datasets;
+  if (!breakdown) {
+    const counts = {};
+    rows.forEach(r => { const k = String(parseNum(r.best_k)); counts[k] = (counts[k] || 0) + 1; });
+    datasets = [{ label: 'Count', data: kLabels.map(k => counts[k] || 0),
+      backgroundColor: '#3b82f6bb', borderColor: '#3b82f6', borderWidth: 1 }];
+  } else {
+    const groups = [...new Set(rows.map(r => r[breakdown]))].sort();
+    datasets = groups.map(g => {
+      const color = lpColor(g);
+      const counts = {};
+      rows.filter(r => r[breakdown] === g)
+          .forEach(r => { const k = String(parseNum(r.best_k)); counts[k] = (counts[k] || 0) + 1; });
+      return { label: g, data: kLabels.map(k => counts[k] || 0),
+        backgroundColor: color + 'bb', borderColor: color, borderWidth: 1 };
+    });
+  }
+
+  if (charts['freq']) { charts['freq'].destroy(); }
+  charts['freq'] = new Chart(document.getElementById('chart-freq'), {
+    type: 'bar',
+    data: { labels: kLabels, datasets },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { display: !!breakdown, position: 'top',
+          labels: { font: { size: 11 }, boxWidth: 11 } },
+        tooltip: { callbacks: { title: i => `k = ${i[0].label}` } }
+      },
+      scales: {
+        x: { stacked: !!breakdown, ticks: { maxRotation: 45, font: { size: 10 } } },
+        y: { stacked: !!breakdown, beginAtZero: true, ticks: { stepSize: 1 },
+             title: { display: true, text: 'count', font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function render() {
+  const rows        = filtered();
+  const groupBy     = document.getElementById('sel-groupby').value;
+  const xLabels     = [...new Set(rows.map(r => groupLabel(r, groupBy)))].sort();
+  const colorLabels = [...new Set(rows.map(r => colorDim(r, groupBy)))].sort();
+
+  colorLabels.forEach(lpColor);
+  ['F1', 'AER', 'Precision', 'Recall'].forEach(m =>
+    buildChart(m, rows, xLabels, colorLabels, groupBy)
+  );
+  buildFreqChart(rows);
+
+  document.getElementById('legend').innerHTML = colorLabels.map(cl =>
+    `<span class="legend-item">
+      <span class="legend-swatch" style="background:${lpColor(cl)}"></span>${cl}
+    </span>`
+  ).join('');
+}
+
+// file loading
+function loadFile(file) {
+  document.getElementById('file-name').textContent = file.name;
+  new FileReader().onload = e => {
+    allRows = parseTSV(e.target.result);
+    document.getElementById('drop-zone').style.display = 'none';
+    document.getElementById('viewer').style.display    = 'block';
+    populate();
+    render();
+  }, document.querySelector('#file-input').onchange = null;
+  const r = new FileReader();
+  r.onload = e => {
+    allRows = parseTSV(e.target.result);
+    document.getElementById('drop-zone').style.display = 'none';
+    document.getElementById('viewer').style.display    = 'block';
+    populate();
+    render();
+  };
+  r.readAsText(file);
+}
+
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('click',     () => document.getElementById('file-input').click());
+dz.addEventListener('dragover',  e  => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()  => dz.classList.remove('drag-over'));
+dz.addEventListener('drop',      e  => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+</script>
+</body>
+</html>

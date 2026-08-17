@@ -1,0 +1,10 @@
+# Model: EuroBERT-610m
+# Granularity: sentences
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	6	0,924	0,896	0,910	0,087
+en-ja	9	0,562	0,310	0,400	0,600
+en-ro	5	0,779	0,397	0,526	0,474
+en-zh	9	0,768	0,654	0,706	0,293
+la-gr	10	0,322	0,323	0,322	0,677

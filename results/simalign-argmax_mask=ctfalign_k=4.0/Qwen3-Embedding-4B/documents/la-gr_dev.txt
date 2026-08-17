@@ -1,0 +1,7 @@
+Model: Qwen3-Embedding-4B
+Granularity: documents
+Language Pair: la-gr
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+21           *0.640*   *0.741*   *0.687*   *0.314*

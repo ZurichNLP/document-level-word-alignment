@@ -1,0 +1,10 @@
+# Model: Qwen3-Embedding-4B
+# Granularity: documents
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	19	0,551	0,864	0,673	0,366
+en-ja	20	0,212	0,415	0,281	0,719
+en-ro	20	0,590	0,710	0,644	0,355
+en-zh	17	0,426	0,848	0,567	0,434
+la-gr	20	0,144	0,765	0,242	0,761

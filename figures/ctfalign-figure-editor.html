@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pyramid grid editor</title>
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root {
+  --bg:#ffffff; --bg2:#f5f4f0; --bg3:#eeede8;
+  --text:#1a1a18; --text2:#5f5e5a; --text3:#888780;
+  --border:rgba(0,0,0,0.12); --border2:rgba(0,0,0,0.22);
+  --radius:8px; --radius-lg:12px;
+  --blue:#185FA5; --green:#0F6E56;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#1c1c1a; --bg2:#252522; --bg3:#2e2e2b;
+    --text:#e8e7e2; --text2:#a8a7a2; --text3:#6e6d69;
+    --border:rgba(255,255,255,0.1); --border2:rgba(255,255,255,0.2);
+    --blue:#7ab8f5; --green:#7dd3a8;
+  }
+}
+body {
+  font-family:system-ui,-apple-system,sans-serif;
+  background:var(--bg); color:var(--text);
+  font-size:14px; line-height:1.5;
+  padding:1rem 1.25rem 2rem;
+}
+h1 { font-size:16px; font-weight:500; margin-bottom:4px; }
+.sub { font-size:12px; color:var(--text2); margin-bottom:1rem; }
+
+.toolbar {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:8px 12px; margin-bottom:10px;
+  background:var(--bg2); border:0.5px solid var(--border);
+  border-radius:var(--radius); font-size:12px;
+}
+.toolbar button {
+  background:transparent; color:var(--text);
+  border:0.5px solid var(--border2); border-radius:var(--radius);
+  padding:4px 12px; cursor:pointer; font-size:12px; font-family:inherit;
+}
+.toolbar button:hover { background:var(--bg3); }
+.toolbar .ctrl { display:flex; align-items:center; gap:6px; }
+.toolbar label { color:var(--text2); white-space:nowrap; }
+.toolbar input[type=number] {
+  width:54px; padding:3px 6px; font-size:12px;
+  border:0.5px solid var(--border2); border-radius:4px;
+  background:var(--bg); color:var(--text); font-family:inherit;
+  font-variant-numeric:tabular-nums;
+}
+.toolbar input[type=number]:focus { outline:none; border-color:var(--blue); }
+.toolbar input[type=color] {
+  width:28px; height:22px; padding:0; border:0.5px solid var(--border2);
+  border-radius:4px; background:none; cursor:pointer;
+}
+
+.palette-section {
+  padding:10px 12px; margin-bottom:14px;
+  background:var(--bg2); border:0.5px solid var(--border);
+  border-radius:var(--radius);
+}
+.section-label {
+  font-size:11px; font-weight:500; color:var(--text3);
+  text-transform:uppercase; letter-spacing:0.04em; margin-bottom:8px;
+}
+.palette-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.palette-slot {
+  display:flex; align-items:center; gap:5px;
+  padding:3px 7px; border:0.5px solid var(--border);
+  border-radius:var(--radius); background:var(--bg);
+  cursor:pointer; transition:border-color 0.12s;
+  user-select:none;
+}
+.palette-slot:hover { border-color:var(--border2); }
+.palette-slot.active {
+  border-color:var(--blue);
+  box-shadow:0 0 0 1px var(--blue);
+}
+.palette-slot .swatch {
+  width:18px; height:18px; border-radius:3px;
+  border:0.5px solid var(--border); flex-shrink:0;
+}
+.palette-slot .hex-input {
+  width:64px; font-size:11px;
+  font-family:ui-monospace,monospace; color:var(--text2);
+  border:none; background:none; padding:0;
+}
+.palette-slot .hex-input:focus { outline:none; color:var(--text); }
+.palette-slot .erase-icon {
+  width:18px; height:18px; border-radius:3px;
+  border:0.5px solid var(--border2);
+  background:repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg) 0% 50%) 50% / 8px 8px;
+}
+.palette-slot.small-btn {
+  font-size:11px; color:var(--text2); padding:4px 8px;
+}
+
+.levels { display:flex; flex-direction:column; gap:14px; }
+.level-card {
+  border:0.5px solid var(--border); border-radius:var(--radius-lg);
+  background:var(--bg); overflow:hidden;
+}
+.level-head {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:8px 12px;
+  background:var(--bg2);
+  border-bottom:0.5px solid var(--border);
+}
+.level-tag {
+  font-size:11px; color:var(--text3);
+  font-family:ui-monospace,monospace; min-width:18px;
+}
+.level-title-input {
+  flex:1; min-width:140px;
+  font-size:13px; font-weight:500;
+  padding:3px 7px; resize:vertical; min-height:28px;
+  border:0.5px solid var(--border2); border-radius:4px;
+  background:var(--bg); color:var(--text); font-family:inherit;
+  line-height:1.4;
+}
+.level-title-input:focus { outline:none; border-color:var(--blue); }
+.level-head button {
+  background:transparent; color:var(--text2);
+  border:0.5px solid var(--border2); border-radius:var(--radius);
+  padding:3px 8px; cursor:pointer; font-size:11px; font-family:inherit;
+}
+.level-head button:hover { background:var(--bg3); color:var(--text); }
+.level-head button:disabled { opacity:0.3; cursor:default; }
+.level-head button.danger { color:#a32d2d; border-color:rgba(163,45,45,0.4); }
+@media (prefers-color-scheme: dark) {
+  .level-head button.danger { color:#f08080; border-color:rgba(240,128,128,0.4); }
+}
+
+.level-body {
+  display:grid; grid-template-columns:1fr 220px;
+  gap:14px; padding:14px;
+}
+@media (max-width:760px) { .level-body { grid-template-columns:1fr; } }
+.canvas-host { display:flex; align-items:center; justify-content:center; }
+.grid-canvas {
+  display:block; max-width:100%; width:auto; height:auto;
+  border:0.5px solid var(--border); border-radius:var(--radius);
+  cursor:crosshair; image-rendering:crisp-edges;
+}
+.level-side {
+  display:flex; flex-direction:column; gap:8px; font-size:12px;
+}
+.field { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.field label { color:var(--text2); }
+.field input[type=number] {
+  width:64px; padding:3px 6px; font-size:12px;
+  border:0.5px solid var(--border2); border-radius:4px;
+  background:var(--bg); color:var(--text); font-family:inherit;
+  font-variant-numeric:tabular-nums;
+}
+.field input[type=number]:focus { outline:none; border-color:var(--blue); }
+.info {
+  font-size:10px; color:var(--text3);
+  padding:6px 8px; background:var(--bg2);
+  border-radius:4px; font-family:ui-monospace,monospace;
+}
+.actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
+.actions button {
+  flex:1 1 auto;
+  background:transparent; color:var(--text);
+  border:0.5px solid var(--border2); border-radius:var(--radius);
+  padding:5px 8px; cursor:pointer; font-size:11px; font-family:inherit;
+}
+.actions button:hover { background:var(--bg3); }
+.actions button.primary {
+  background:var(--text); color:var(--bg); border-color:var(--text);
+  flex:1 1 100%; font-weight:500;
+}
+.actions button.primary:hover { opacity:0.85; }
+.actions button.danger {
+  color:#a32d2d; border-color:rgba(163,45,45,0.4); flex:1 1 100%;
+}
+@media (prefers-color-scheme: dark) {
+  .actions button.danger { color:#f08080; border-color:rgba(240,128,128,0.4); }
+}
+
+.add-level {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  width:100%; margin-top:14px;
+  padding:12px; cursor:pointer;
+  border:1px dashed var(--border2); border-radius:var(--radius-lg);
+  color:var(--text2); background:none; font-size:13px;
+  font-family:inherit;
+}
+.add-level:hover { background:var(--bg2); color:var(--text); }
+
+.mode-hint {
+  position:fixed; bottom:14px; right:14px;
+  display:flex; align-items:center; gap:6px;
+  padding:6px 12px; font-size:11px;
+  background:var(--bg2);
+  border:0.5px solid var(--border);
+  border-radius:var(--radius);
+  color:var(--text2);
+  font-family:ui-monospace,monospace;
+  z-index:100; pointer-events:none;
+}
+.mode-hint .swatch {
+  width:14px; height:14px; border-radius:3px;
+  border:0.5px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<h1>Pyramid grid editor</h1>
+<p class="sub">Build coarse-to-fine alignment figures with custom grid sizes and cell colors. Pick a palette colour, then click or drag on cells to paint. Right-click or shift-drag to erase. Each plot exports as its own PDF (ACL single-column width).</p>
+
+<div class="toolbar">
+  <div class="ctrl">
+    <label>plot size</label>
+    <input type="number" id="plot-size" min="200" max="900" step="20" value="450">
+    <span style="color:var(--text3);font-size:11px">px</span>
+  </div>
+  <div class="ctrl">
+    <label>grid lines</label>
+    <input type="color" id="grid-color" value="#5f5e5a">
+  </div>
+  <div class="ctrl">
+    <label>background</label>
+    <input type="color" id="bg-color" value="#ffffff">
+  </div>
+  <div class="ctrl">
+    <label>caption pt</label>
+    <input type="number" id="caption-size" min="4" max="24" step="1" value="10">
+  </div>
+  <div style="flex:1"></div>
+  <button id="export-all">Export all as one PDF</button>
+  <button id="reset-all">Reset all</button>
+</div>
+
+<div class="palette-section">
+  <div class="section-label">colour palette · click swatch to activate · click hex to edit · click active swatch again for picker</div>
+  <div class="palette-row" id="palette"></div>
+</div>
+
+<div class="levels" id="levels"></div>
+<button class="add-level" id="add-level">+ add level</button>
+
+<div class="mode-hint" id="mode-hint">
+  <span>painting:</span>
+  <span class="swatch" id="mode-swatch"></span>
+  <span id="mode-hex"></span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+'use strict';
+
+const DEFAULT_PALETTE = [
+  '#5e3c99', // dark purple — primary alignments
+  '#b2abd2', // light purple — buffer regions
+  '#fdb863', // amber — recovered cells
+  '#e66101', // orange — empty row/col highlight
+  '#009E73', // green
+  '#185FA5', // blue
+  '#888780', // grey
+  '#FFFFFF', // white
+];
+
+const state = {
+  palette: DEFAULT_PALETTE.slice(),
+  activeColorIdx: 0,
+  plotSize: 450,
+  gridColor: '#5f5e5a',
+  bgColor: '#ffffff',
+  captionSize: 10,
+  levels: [],
+};
+
+let levelIdCounter = 0;
+let hoverCell = null;
+
+function newLevel(rows, cols, title) {
+  return {
+    id: ++levelIdCounter,
+    title: title || ('Level ' + (state.levels.length + 1)),
+    rows: rows,
+    cols: cols,
+    cells: new Map(),
+  };
+}
+
+// Seed with the 4-panel pyramid figure
+state.levels.push(newLevel(10, 15, '1. Coarse alignment (10x15)'));
+state.levels.push(newLevel(10, 15, '2. After plus/minus 1 buffer'));
+state.levels.push(newLevel(10, 15, '3. Recovery (empty row intersect col)'));
+state.levels.push(newLevel(20, 30, '4. Doubled grid (20x30)'));
+
+// ── Palette UI ──────────────────────────────────────────────────────────
+function renderPalette() {
+  const root = document.getElementById('palette');
+  root.innerHTML = '';
+
+  const eraseSlot = document.createElement('div');
+  eraseSlot.className = 'palette-slot' + (state.activeColorIdx === -1 ? ' active' : '');
+  eraseSlot.title = 'Eraser — removes painted cells';
+  eraseSlot.innerHTML = '<div class="erase-icon"></div><span class="hex-input" style="cursor:pointer">erase</span>';
+  eraseSlot.addEventListener('click', function() {
+    state.activeColorIdx = -1;
+    renderPalette();
+    updateModeHint();
+  });
+  root.appendChild(eraseSlot);
+
+  state.palette.forEach(function(hex, i) {
+    const slot = document.createElement('div');
+    slot.className = 'palette-slot' + (state.activeColorIdx === i ? ' active' : '');
+
+    const swatch = document.createElement('div');
+    swatch.className = 'swatch';
+    swatch.style.background = hex;
+
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.value = hex;
+    colorInput.style.cssText = 'width:0;height:0;padding:0;border:none;opacity:0;position:absolute;pointer-events:none';
+    colorInput.addEventListener('input', function(e) {
+      state.palette[i] = e.target.value;
+      renderPalette();
+      renderAllLevels();
+      updateModeHint();
+    });
+
+    const hexInput = document.createElement('input');
+    hexInput.type = 'text';
+    hexInput.className = 'hex-input';
+    hexInput.value = hex.toUpperCase();
+    hexInput.addEventListener('click', function(e) { e.stopPropagation(); });
+    hexInput.addEventListener('change', function() {
+      const v = hexInput.value.trim();
+      if (/^#?[0-9a-fA-F]{6}$/.test(v)) {
+        state.palette[i] = v.charAt(0) === '#' ? v : '#' + v;
+        renderPalette();
+        renderAllLevels();
+        updateModeHint();
+      } else {
+        hexInput.value = state.palette[i].toUpperCase();
+      }
+    });
+
+    swatch.addEventListener('click', function(e) {
+      e.stopPropagation();
+      if (state.activeColorIdx === i) {
+        colorInput.click();
+      } else {
+        state.activeColorIdx = i;
+        renderPalette();
+        updateModeHint();
+      }
+    });
+
+    slot.addEventListener('click', function() {
+      state.activeColorIdx = i;
+      renderPalette();
+      updateModeHint();
+    });
+
+    slot.appendChild(swatch);
+    slot.appendChild(colorInput);
+    slot.appendChild(hexInput);
+    root.appendChild(slot);
+  });
+
+  const addBtn = document.createElement('div');
+  addBtn.className = 'palette-slot small-btn';
+  addBtn.textContent = '+ colour';
+  addBtn.addEventListener('click', function() {
+    state.palette.push('#cccccc');
+    state.activeColorIdx = state.palette.length - 1;
+    renderPalette();
+    updateModeHint();
+  });
+  root.appendChild(addBtn);
+
+  if (state.palette.length > 1) {
+    const rmBtn = document.createElement('div');
+    rmBtn.className = 'palette-slot small-btn';
+    rmBtn.textContent = '\u2212 last';
+    rmBtn.addEventListener('click', function() {
+      state.palette.pop();
+      if (state.activeColorIdx >= state.palette.length) {
+        state.activeColorIdx = state.palette.length - 1;
+      }
+      renderPalette();
+      updateModeHint();
+    });
+    root.appendChild(rmBtn);
+  }
+}
+
+function updateModeHint() {
+  const hint = document.getElementById('mode-hint');
+  const swatch = document.getElementById('mode-swatch');
+  const hex = document.getElementById('mode-hex');
+  if (state.activeColorIdx === -1) {
+    swatch.style.background = 'repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg) 0% 50%) 50% / 6px 6px';
+    hex.textContent = 'eraser';
+  } else {
+    const c = state.palette[state.activeColorIdx];
+    swatch.style.background = c;
+    hex.textContent = c.toUpperCase();
+  }
+  hint.style.display = 'flex';
+}
+
+// ── Canvas drawing ──────────────────────────────────────────────────────
+function drawLevel(level, canvas) {
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssSize = state.plotSize;
+
+  canvas.style.width = cssSize + 'px';
+  canvas.style.height = cssSize + 'px';
+  const w = cssSize * dpr, h = cssSize * dpr;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.fillStyle = state.bgColor;
+  ctx.fillRect(0, 0, cssSize, cssSize);
+
+  const rows = level.rows, cols = level.cols;
+  if (rows < 1 || cols < 1) return;
+
+  const cellSize = cssSize / Math.max(rows, cols);
+  const gridW = cellSize * cols;
+  const gridH = cellSize * rows;
+  const offX = (cssSize - gridW) / 2;
+  const offY = (cssSize - gridH) / 2;
+
+  level._cellSize = cellSize;
+  level._offX = offX;
+  level._offY = offY;
+
+  level.cells.forEach(function(hex, key) {
+    const parts = key.split(',');
+    const r = +parts[0], c = +parts[1];
+    if (r >= rows || c >= cols) return;
+    ctx.fillStyle = hex;
+    ctx.fillRect(offX + c * cellSize, offY + r * cellSize, cellSize, cellSize);
+  });
+
+  ctx.strokeStyle = state.gridColor;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  for (let i = 0; i <= cols; i++) {
+    const x = offX + i * cellSize;
+    ctx.moveTo(x + 0.25, offY);
+    ctx.lineTo(x + 0.25, offY + gridH);
+  }
+  for (let i = 0; i <= rows; i++) {
+    const y = offY + i * cellSize;
+    ctx.moveTo(offX, y + 0.25);
+    ctx.lineTo(offX + gridW, y + 0.25);
+  }
+  ctx.stroke();
+
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(offX, offY, gridW, gridH);
+
+  if (hoverCell && hoverCell.levelId === level.id) {
+    const r = hoverCell.r, c = hoverCell.c;
+    if (r >= 0 && r < rows && c >= 0 && c < cols) {
+      ctx.strokeStyle = '#185FA5';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(offX + c * cellSize + 1, offY + r * cellSize + 1, cellSize - 2, cellSize - 2);
+    }
+  }
+}
+
+function cellFromMouse(level, canvas, evt) {
+  const rect = canvas.getBoundingClientRect();
+  const cssX = evt.clientX - rect.left;
+  const cssY = evt.clientY - rect.top;
+  if (level._cellSize == null) return null;
+  const c = Math.floor((cssX - level._offX) / level._cellSize);
+  const r = Math.floor((cssY - level._offY) / level._cellSize);
+  if (r < 0 || r >= level.rows || c < 0 || c >= level.cols) return null;
+  return { r: r, c: c };
+}
+
+function pruneOutOfBounds(level) {
+  const keys = Array.from(level.cells.keys());
+  for (let i = 0; i < keys.length; i++) {
+    const parts = keys[i].split(',');
+    const r = +parts[0], c = +parts[1];
+    if (r >= level.rows || c >= level.cols) level.cells.delete(keys[i]);
+  }
+}
+
+// ── Level rendering ─────────────────────────────────────────────────────
+function renderAllLevels() {
+  const root = document.getElementById('levels');
+  root.innerHTML = '';
+  state.levels.forEach(function(lvl, idx) {
+    root.appendChild(renderLevelCard(lvl, idx));
+  });
+}
+
+function renderLevelCard(level, idx) {
+  const card = document.createElement('div');
+  card.className = 'level-card';
+
+  // Head
+  const head = document.createElement('div');
+  head.className = 'level-head';
+
+  const tag = document.createElement('span');
+  tag.className = 'level-tag';
+  tag.textContent = '#' + (idx + 1);
+  head.appendChild(tag);
+
+  const titleInput = document.createElement('textarea');
+  titleInput.className = 'level-title-input';
+  titleInput.rows = 2;
+  titleInput.value = level.title;
+  titleInput.placeholder = 'Caption (use Enter for line breaks)';
+  titleInput.addEventListener('input', function() { level.title = titleInput.value; });
+  head.appendChild(titleInput);
+
+  const upBtn = document.createElement('button');
+  upBtn.textContent = '\u2191';
+  upBtn.title = 'Move up';
+  upBtn.disabled = idx === 0;
+  upBtn.addEventListener('click', function() {
+    const tmp = state.levels[idx - 1];
+    state.levels[idx - 1] = state.levels[idx];
+    state.levels[idx] = tmp;
+    renderAllLevels();
+  });
+  head.appendChild(upBtn);
+
+  const dnBtn = document.createElement('button');
+  dnBtn.textContent = '\u2193';
+  dnBtn.title = 'Move down';
+  dnBtn.disabled = idx === state.levels.length - 1;
+  dnBtn.addEventListener('click', function() {
+    const tmp = state.levels[idx + 1];
+    state.levels[idx + 1] = state.levels[idx];
+    state.levels[idx] = tmp;
+    renderAllLevels();
+  });
+  head.appendChild(dnBtn);
+
+  const delBtn = document.createElement('button');
+  delBtn.textContent = 'delete';
+  delBtn.className = 'danger';
+  delBtn.addEventListener('click', function() {
+    if (state.levels.length === 1) {
+      alert('Keep at least one level.');
+      return;
+    }
+    state.levels.splice(idx, 1);
+    renderAllLevels();
+  });
+  head.appendChild(delBtn);
+
+  card.appendChild(head);
+
+  // Body
+  const body = document.createElement('div');
+  body.className = 'level-body';
+
+  const host = document.createElement('div');
+  host.className = 'canvas-host';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'grid-canvas';
+  host.appendChild(canvas);
+  body.appendChild(host);
+
+  // Side
+  const side = document.createElement('div');
+  side.className = 'level-side';
+
+  const rowsField = document.createElement('div');
+  rowsField.className = 'field';
+  rowsField.innerHTML = '<label>rows (source)</label>';
+  const rowsInput = document.createElement('input');
+  rowsInput.type = 'number';
+  rowsInput.min = '1'; rowsInput.max = '200';
+  rowsInput.value = level.rows;
+  rowsInput.addEventListener('change', function() {
+    const v = Math.max(1, Math.min(200, parseInt(rowsInput.value) || 1));
+    level.rows = v; rowsInput.value = v;
+    pruneOutOfBounds(level);
+    drawLevel(level, canvas);
+    updateInfo();
+  });
+  rowsField.appendChild(rowsInput);
+  side.appendChild(rowsField);
+
+  const colsField = document.createElement('div');
+  colsField.className = 'field';
+  colsField.innerHTML = '<label>cols (target)</label>';
+  const colsInput = document.createElement('input');
+  colsInput.type = 'number';
+  colsInput.min = '1'; colsInput.max = '200';
+  colsInput.value = level.cols;
+  colsInput.addEventListener('change', function() {
+    const v = Math.max(1, Math.min(200, parseInt(colsInput.value) || 1));
+    level.cols = v; colsInput.value = v;
+    pruneOutOfBounds(level);
+    drawLevel(level, canvas);
+    updateInfo();
+  });
+  colsField.appendChild(colsInput);
+  side.appendChild(colsField);
+
+  const info = document.createElement('div');
+  info.className = 'info';
+  side.appendChild(info);
+  function updateInfo() {
+    info.textContent = level.rows + ' x ' + level.cols + ' \u00b7 ' + level.cells.size + ' painted';
+  }
+  updateInfo();
+
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+
+  const doubleBtn = document.createElement('button');
+  doubleBtn.textContent = 'double grid';
+  doubleBtn.title = 'Double rows & cols; expand painted cells 2x2 (next pyramid level)';
+  doubleBtn.addEventListener('click', function() {
+    const newCells = new Map();
+    level.cells.forEach(function(hex, k) {
+      const parts = k.split(',');
+      const r = +parts[0], c = +parts[1];
+      for (let di = 0; di < 2; di++) {
+        for (let dj = 0; dj < 2; dj++) {
+          newCells.set((r * 2 + di) + ',' + (c * 2 + dj), hex);
+        }
+      }
+    });
+    level.rows = Math.min(200, level.rows * 2);
+    level.cols = Math.min(200, level.cols * 2);
+    level.cells = newCells;
+    rowsInput.value = level.rows;
+    colsInput.value = level.cols;
+    drawLevel(level, canvas);
+    updateInfo();
+  });
+  actions.appendChild(doubleBtn);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.textContent = 'duplicate';
+  copyBtn.title = 'Insert a copy of this level below';
+  copyBtn.addEventListener('click', function() {
+    const copy = newLevel(level.rows, level.cols, level.title + ' (copy)');
+    copy.cells = new Map(level.cells);
+    state.levels.splice(idx + 1, 0, copy);
+    renderAllLevels();
+  });
+  actions.appendChild(copyBtn);
+
+  const clearBtn = document.createElement('button');
+  clearBtn.textContent = 'clear';
+  clearBtn.title = 'Remove all painted cells';
+  clearBtn.addEventListener('click', function() {
+    level.cells.clear();
+    drawLevel(level, canvas);
+    updateInfo();
+  });
+  actions.appendChild(clearBtn);
+
+  const dlBtn = document.createElement('button');
+  dlBtn.textContent = 'download PDF';
+  dlBtn.className = 'primary';
+  dlBtn.addEventListener('click', function() { exportLevelAsPDF(level, idx); });
+  actions.appendChild(dlBtn);
+
+  side.appendChild(actions);
+  body.appendChild(side);
+  card.appendChild(body);
+
+  drawLevel(level, canvas);
+
+  // Painting interaction
+  let isDragging = false;
+  let dragMode = null;
+
+  function paintAt(evt) {
+    const hit = cellFromMouse(level, canvas, evt);
+    if (!hit) return;
+    const key = hit.r + ',' + hit.c;
+    if (dragMode === 'erase' || state.activeColorIdx === -1) {
+      level.cells.delete(key);
+    } else {
+      level.cells.set(key, state.palette[state.activeColorIdx]);
+    }
+    drawLevel(level, canvas);
+    updateInfo();
+  }
+
+  canvas.addEventListener('mousedown', function(e) {
+    if (e.button !== 0) return;
+    isDragging = true;
+    dragMode = e.shiftKey ? 'erase' : 'paint';
+    paintAt(e);
+  });
+  canvas.addEventListener('mousemove', function(e) {
+    const hit = cellFromMouse(level, canvas, e);
+    hoverCell = hit ? { levelId: level.id, r: hit.r, c: hit.c } : null;
+    if (isDragging && hit) paintAt(e);
+    else drawLevel(level, canvas);
+  });
+  canvas.addEventListener('mouseleave', function() {
+    hoverCell = null;
+    drawLevel(level, canvas);
+  });
+  window.addEventListener('mouseup', function() { isDragging = false; dragMode = null; });
+  canvas.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+    const hit = cellFromMouse(level, canvas, e);
+    if (!hit) return;
+    level.cells.delete(hit.r + ',' + hit.c);
+    drawLevel(level, canvas);
+    updateInfo();
+  });
+
+  return card;
+}
+
+// ── PDF export ──────────────────────────────────────────────────────────
+function renderLevelToCanvas(level, sizePx) {
+  const canvas = document.createElement('canvas');
+  canvas.width = sizePx; canvas.height = sizePx;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = state.bgColor;
+  ctx.fillRect(0, 0, sizePx, sizePx);
+
+  const rows = level.rows, cols = level.cols;
+  if (rows < 1 || cols < 1) return canvas;
+
+  const cellSize = sizePx / Math.max(rows, cols);
+  const gridW = cellSize * cols, gridH = cellSize * rows;
+  const offX = (sizePx - gridW) / 2;
+  const offY = (sizePx - gridH) / 2;
+
+  level.cells.forEach(function(hex, key) {
+    const parts = key.split(',');
+    const r = +parts[0], c = +parts[1];
+    if (r >= rows || c >= cols) return;
+    ctx.fillStyle = hex;
+    ctx.fillRect(offX + c * cellSize, offY + r * cellSize, cellSize, cellSize);
+  });
+
+  ctx.strokeStyle = state.gridColor;
+  ctx.lineWidth = Math.max(0.5, sizePx / 900);
+  ctx.beginPath();
+  for (let i = 0; i <= cols; i++) {
+    const x = offX + i * cellSize;
+    ctx.moveTo(x, offY); ctx.lineTo(x, offY + gridH);
+  }
+  for (let i = 0; i <= rows; i++) {
+    const y = offY + i * cellSize;
+    ctx.moveTo(offX, y); ctx.lineTo(offX + gridW, y);
+  }
+  ctx.stroke();
+  ctx.lineWidth = Math.max(0.8, sizePx / 600);
+  ctx.strokeRect(offX, offY, gridW, gridH);
+  return canvas;
+}
+
+function safeFilename(s, fallback) {
+  const t = (s || fallback).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 60);
+  return t || fallback;
+}
+
+function exportLevelAsPDF(level, idx) {
+  const jsPDF = window.jspdf.jsPDF;
+  const HIRES = 1800;
+  const canvas = renderLevelToCanvas(level, HIRES);
+  const dataURL = canvas.toDataURL('image/png');
+
+  const plotIn = 3.3;
+  const marginIn = 0.15;
+  const captionIn = 0.4;
+  const pageW = plotIn + 2 * marginIn;
+  const pageH = plotIn + 2 * marginIn + captionIn;
+
+  const pdf = new jsPDF({
+    unit: 'in',
+    format: [pageW, pageH],
+    orientation: 'portrait',
+    compress: true,
+  });
+
+  const ptSize = state.captionSize;
+  const lineHeightIn = ptSize / 72 * 1.35;
+  const lines = (level.title || ('Level ' + (idx + 1))).split('\n');
+  const captionInDyn = lines.length * lineHeightIn + 0.08;
+  const pageHDyn = plotIn + 2 * marginIn + captionInDyn;
+  const pdfDyn = new jsPDF({ unit:'in', format:[pageW, pageHDyn], orientation:'portrait', compress:true });
+  pdfDyn.addImage(dataURL, 'PNG', marginIn, marginIn, plotIn, plotIn, undefined, 'FAST');
+  pdfDyn.setFont('times', 'italic');
+  pdfDyn.setFontSize(ptSize);
+  pdfDyn.setTextColor(40, 40, 40);
+  lines.forEach(function(line, li) {
+    pdfDyn.text(line, pageW / 2, marginIn + plotIn + 0.1 + (li + 1) * lineHeightIn, { align: 'center' });
+  });
+  pdfDyn.save(safeFilename(level.title.split('\n')[0], 'level_' + (idx + 1)) + '.pdf');
+}
+
+function exportAllAsPDF() {
+  const jsPDF = window.jspdf.jsPDF;
+  const HIRES = 1800;
+  const plotIn = 3.3;
+  const marginIn = 0.15;
+  const captionIn = 0.4;
+  const pageW = plotIn + 2 * marginIn;
+  const pageH = plotIn + 2 * marginIn + captionIn;
+
+  const ptSize = state.captionSize;
+  const lineHeightIn = ptSize / 72 * 1.35;
+  let pdf = null;
+  state.levels.forEach(function(lvl, i) {
+    const canvas = renderLevelToCanvas(lvl, HIRES);
+    const dataURL = canvas.toDataURL('image/png');
+    const lines = (lvl.title || ('Level ' + (i + 1))).split('\n');
+    const captionInDyn = lines.length * lineHeightIn + 0.08;
+    const pageHDyn = plotIn + 2 * marginIn + captionInDyn;
+    if (!pdf) {
+      pdf = new jsPDF({ unit:'in', format:[pageW, pageHDyn], orientation:'portrait', compress:true });
+    } else {
+      pdf.addPage([pageW, pageHDyn], 'portrait');
+    }
+    pdf.addImage(dataURL, 'PNG', marginIn, marginIn, plotIn, plotIn, undefined, 'FAST');
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(ptSize);
+    pdf.setTextColor(40, 40, 40);
+    lines.forEach(function(line, li) {
+      pdf.text(line, pageW / 2, marginIn + plotIn + 0.1 + (li + 1) * lineHeightIn, { align: 'center' });
+    });
+  });
+
+  if (pdf) pdf.save('pyramid_levels.pdf');
+}
+
+// ── Wiring ──────────────────────────────────────────────────────────────
+document.getElementById('plot-size').addEventListener('input', function() {
+  state.plotSize = parseInt(this.value) || 450;
+  renderAllLevels();
+});
+document.getElementById('grid-color').addEventListener('input', function() {
+  state.gridColor = this.value;
+  renderAllLevels();
+});
+document.getElementById('bg-color').addEventListener('input', function() {
+  state.bgColor = this.value;
+  renderAllLevels();
+});
+document.getElementById('caption-size').addEventListener('input', function() {
+  state.captionSize = parseInt(this.value) || 10;
+});
+document.getElementById('add-level').addEventListener('click', function() {
+  const last = state.levels[state.levels.length - 1];
+  const rows = last ? Math.min(200, last.rows * 2) : 10;
+  const cols = last ? Math.min(200, last.cols * 2) : 15;
+  state.levels.push(newLevel(rows, cols, 'Level ' + (state.levels.length + 1)));
+  renderAllLevels();
+});
+document.getElementById('export-all').addEventListener('click', exportAllAsPDF);
+document.getElementById('reset-all').addEventListener('click', function() {
+  if (!confirm('Clear all levels and reset palette? This cannot be undone.')) return;
+  state.palette = DEFAULT_PALETTE.slice();
+  state.activeColorIdx = 0;
+  state.levels = [
+    newLevel(10, 15, '1. Coarse alignment (10x15)'),
+    newLevel(10, 15, '2. After plus/minus 1 buffer'),
+    newLevel(10, 15, '3. Recovery (empty row intersect col)'),
+    newLevel(20, 30, '4. Doubled grid (20x30)'),
+  ];
+  renderPalette();
+  renderAllLevels();
+  updateModeHint();
+});
+
+renderPalette();
+renderAllLevels();
+updateModeHint();
+</script>
+</body>
+</html>

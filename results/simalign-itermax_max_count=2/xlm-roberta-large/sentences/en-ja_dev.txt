@@ -1,0 +1,7 @@
+Model: xlm-roberta-large
+Granularity: sentences
+Language Pair: en-ja
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+19           *0.436*   *0.332*   *0.377*   *0.623*

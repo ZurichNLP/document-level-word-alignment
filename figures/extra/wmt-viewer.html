@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMT Error Viewer</title>
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root {
+  --bg:#ffffff; --bg2:#f5f4f0; --bg3:#eeede8;
+  --text:#1a1a18; --text2:#5f5e5a; --text3:#888780;
+  --border:rgba(0,0,0,0.12); --border2:rgba(0,0,0,0.22);
+  --radius:8px; --radius-lg:12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#1c1c1a; --bg2:#252522; --bg3:#2e2e2b;
+    --text:#e8e7e2; --text2:#a8a7a2; --text3:#6e6d69;
+    --border:rgba(255,255,255,0.1); --border2:rgba(255,255,255,0.2);
+  }
+}
+body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); font-size:15px; line-height:1.8; }
+
+.drop-zone {
+  border:1.5px dashed var(--border2); border-radius:var(--radius-lg);
+  padding:4rem 2rem; text-align:center; cursor:pointer;
+  color:var(--text2); margin:3rem; transition:background 0.15s;
+}
+.drop-zone:hover, .drop-zone.drag-over { background:var(--bg2); }
+.drop-zone h2 { font-size:1.1rem; font-weight:600; margin-bottom:0.4rem; }
+.drop-zone p  { font-size:0.85rem; }
+
+#viewer { display:none; max-width:1300px; margin:0 auto; padding:1.5rem; }
+
+.nav-bar {
+  display:flex; align-items:center; gap:0.75rem;
+  padding:0.6rem 1rem; background:var(--bg2);
+  border-radius:var(--radius); margin-bottom:1rem;
+}
+.nav-bar button {
+  padding:0.3rem 0.85rem; border:1px solid var(--border2);
+  border-radius:6px; background:var(--bg); color:var(--text);
+  cursor:pointer; font-size:0.85rem;
+}
+.nav-bar button:hover   { background:var(--bg3); }
+.nav-bar button:disabled { opacity:0.35; cursor:default; }
+.nav-counter { font-size:0.85rem; color:var(--text2); min-width:6rem; }
+.nav-spacer  { flex:1; }
+.nav-file    { font-size:0.78rem; color:var(--text3); }
+
+.doc-info { display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:1rem; }
+.badge {
+  font-size:0.75rem; padding:0.2rem 0.65rem;
+  border-radius:4px; background:var(--bg3);
+  color:var(--text2); border:1px solid var(--border);
+}
+.badge.err { background:#fee; color:#7a0f2a; border-color:#f0b8c4; }
+@media (prefers-color-scheme: dark) { .badge.err { background:#3a0a14; color:#f08090; border-color:#6a1a2a; } }
+
+.panels { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width:720px) { .panels { grid-template-columns:1fr; } }
+
+.panel { background:var(--bg2); border-radius:var(--radius); overflow:hidden; }
+.panel-header {
+  padding:0.45rem 1rem; font-size:0.72rem; font-weight:600;
+  text-transform:uppercase; letter-spacing:0.07em; color:var(--text3);
+  background:var(--bg3); border-bottom:1px solid var(--border);
+}
+.panel-body { padding:1rem 1.1rem; font-size:0.92rem; line-height:2; }
+
+/* tokens */
+.tok-error {
+  border-radius:3px; padding:0px 2px;
+  cursor:default; position:relative; display:inline;
+}
+.tok-error .tip {
+  display:none; position:absolute;
+  bottom:calc(100% + 5px); left:50%;
+  transform:translateX(-50%);
+  font-size:0.68rem; font-weight:600;
+  padding:2px 7px; border-radius:4px;
+  white-space:nowrap; pointer-events:none; z-index:20;
+}
+.tok-error:hover .tip { display:block; }
+
+/* category colours */
+.cat-omission       { background:#fde8d4; color:#7a3209; }
+.cat-addition       { background:#e5e0f8; color:#3d2080; }
+.cat-hallucination  { background:#fde0e6; color:#7a0f2a; }
+.cat-unknown        { background:#e6e6e6; color:#444;    }
+
+.cat-omission      .tip { background:#7a3209; color:#fff; }
+.cat-addition      .tip { background:#3d2080; color:#fff; }
+.cat-hallucination .tip { background:#7a0f2a; color:#fff; }
+.cat-unknown       .tip { background:#444;    color:#fff; }
+
+@media (prefers-color-scheme: dark) {
+  .cat-omission      { background:#4a2008; color:#f4a261; }
+  .cat-addition      { background:#2a1a5a; color:#c3aef8; }
+  .cat-hallucination { background:#4a0a1a; color:#f08090; }
+  .cat-unknown       { background:#333;    color:#aaa;    }
+}
+
+.legend {
+  display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;
+  margin-top:1rem; font-size:0.78rem; color:var(--text2);
+}
+.legend-item { display:flex; align-items:center; gap:0.35rem; }
+.swatch { width:11px; height:11px; border-radius:2px; display:inline-block; }
+.swatch.cat-omission      { background:#f4a261; }
+.swatch.cat-addition      { background:#9b72cf; }
+.swatch.cat-hallucination { background:#e05c7a; }
+</style>
+</head>
+<body>
+
+<div class="drop-zone" id="drop-zone">
+  <h2>Drop a processed JSONL here</h2>
+  <p>or click to select · use ← → to navigate</p>
+  <input type="file" id="file-input" accept=".jsonl" style="display:none">
+</div>
+
+<div id="viewer">
+  <div class="nav-bar">
+    <button id="btn-prev">← Prev</button>
+    <button id="btn-next">Next →</button>
+    <span class="nav-counter" id="nav-counter"></span>
+    <span class="nav-spacer"></span>
+    <span class="nav-file" id="nav-file"></span>
+  </div>
+
+  <div class="doc-info" id="doc-info"></div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">Source — text_a</div>
+      <div class="panel-body" id="panel-a"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Target — text_b</div>
+      <div class="panel-body" id="panel-b"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span>Legend:</span>
+    <span class="legend-item"><span class="swatch cat-omission"></span>Omission</span>
+    <span class="legend-item"><span class="swatch cat-addition"></span>Addition</span>
+    <span class="legend-item"><span class="swatch cat-hallucination"></span>Hallucination</span>
+  </div>
+</div>
+
+<script>
+let docs = [], idx = 0;
+
+const NORM = cat => {
+  if (!cat) return null;
+  const c = cat.toLowerCase();
+  if (c.includes('omission'))      return 'omission';
+  if (c.includes('addition'))      return 'addition';
+  if (c.includes('hallucination')) return 'hallucination';
+  return 'unknown';
+};
+const LABEL = { omission:'Omission', addition:'Addition', hallucination:'Hallucination', unknown:'Error' };
+
+function renderText(text, labels, categories) {
+  const tokens = text.split(' ');
+  const frag   = document.createDocumentFragment();
+  tokens.forEach((tok, i) => {
+    if (labels[i] === 1.0) {
+      const norm = NORM(categories ? categories[i] : null);
+      const span = document.createElement('span');
+      span.className = 'tok-error cat-' + (norm || 'unknown');
+      span.textContent = tok;
+      const fullCat = categories && categories[i] ? categories[i] : '';
+      span.title = fullCat;
+      const tip = document.createElement('span');
+      tip.className = 'tip';
+      tip.textContent = LABEL[norm] || 'Error';
+      span.appendChild(tip);
+      frag.appendChild(span);
+    } else {
+      frag.appendChild(document.createTextNode(tok));
+    }
+    if (i < tokens.length - 1) frag.appendChild(document.createTextNode(' '));
+  });
+  return frag;
+}
+
+function render() {
+  if (!docs.length) return;
+  const doc = docs[idx];
+
+  document.getElementById('nav-counter').textContent = `${idx + 1} / ${docs.length}`;
+  document.getElementById('btn-prev').disabled = idx === 0;
+  document.getElementById('btn-next').disabled = idx === docs.length - 1;
+
+  const info = document.getElementById('doc-info');
+  info.innerHTML = '';
+  [['System', doc.system], ['Doc', doc.doc]].forEach(([k, v]) => {
+    if (!v) return;
+    const b = document.createElement('span');
+    b.className = 'badge';
+    b.textContent = `${k}: ${v}`;
+    info.appendChild(b);
+  });
+
+  const nErrA = (doc.labels_a || []).filter(l => l === 1.0).length;
+  const nErrB = (doc.labels_b || []).filter(l => l === 1.0).length;
+  if (nErrA || nErrB) {
+    const b = document.createElement('span');
+    b.className = 'badge err';
+    b.textContent = `Source errors: ${nErrA}  ·  Target errors: ${nErrB}`;
+    info.appendChild(b);
+  }
+
+  // count categories
+  const cats = {};
+  (doc.annotations || []).forEach(a => {
+    const n = NORM(a.category);
+    if (n) cats[n] = (cats[n] || 0) + 1;
+  });
+  Object.entries(cats).forEach(([n, count]) => {
+    const b = document.createElement('span');
+    b.className = 'badge';
+    b.textContent = `${LABEL[n]}: ${count}`;
+    info.appendChild(b);
+  });
+
+  const pa = document.getElementById('panel-a');
+  const pb = document.getElementById('panel-b');
+  pa.innerHTML = ''; pb.innerHTML = '';
+  pa.appendChild(renderText(doc.text_a, doc.labels_a || [], doc.token_categories_a));
+  pb.appendChild(renderText(doc.text_b, doc.labels_b || [], doc.token_categories_b));
+}
+
+function loadFile(file) {
+  document.getElementById('nav-file').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    docs = e.target.result.trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+    idx  = 0;
+    document.getElementById('drop-zone').style.display = 'none';
+    document.getElementById('viewer').style.display    = 'block';
+    render();
+  };
+  reader.readAsText(file);
+}
+
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('click',     () => document.getElementById('file-input').click());
+dz.addEventListener('dragover',  e  => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()  => dz.classList.remove('drag-over'));
+dz.addEventListener('drop',      e  => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+document.getElementById('btn-prev').addEventListener('click', () => { if (idx > 0)              { idx--; render(); } });
+document.getElementById('btn-next').addEventListener('click', () => { if (idx < docs.length - 1) { idx++; render(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft'  && idx > 0)              { idx--; render(); }
+  if (e.key === 'ArrowRight' && idx < docs.length - 1) { idx++; render(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Model: mmBERT-base
+# Granularity: documents
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	15	0,900	0,858	0,878	0,119
+en-ja	15	0,445	0,156	0,231	0,769
+en-ro	17	0,950	0,661	0,780	0,220
+en-zh	15	0,862	0,673	0,756	0,244
+la-gr	14	0,418	0,368	0,391	0,608

@@ -1,0 +1,10 @@
+# Model: gpt-5.4-mini-2026-03-17
+# Granularity: documents
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	0	0,072	0,068	0,070	0,929
+en-ja	0	0,010	0,010	0,010	0,990
+en-ro	0	0,024	0,022	0,023	0,977
+en-zh	0	0,065	0,079	0,071	0,929
+la-gr	0	0,095	0,114	0,104	0,897

@@ -1,0 +1,8 @@
+Model: LaBSE
+Granularity: documents
+Language Pair: en-ro
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+5            *0.971*   *0.740*   *0.840*   *0.160*
+8              0.955     0.738     0.833     0.168

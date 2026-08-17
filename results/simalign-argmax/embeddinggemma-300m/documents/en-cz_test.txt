@@ -1,0 +1,7 @@
+Model: embeddinggemma-300m
+Granularity: documents
+Language Pair: en-cz
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+20           *0.635*   *0.275*   *0.384*   *0.614*

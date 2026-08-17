@@ -1,0 +1,88 @@
+========================================================================
+SANITY CHECK
+========================================================================
+model:       gpt-5.4-mini-2026-03-17
+method:      llm-wordalign
+granularity: sentences
+lang_pair:   en-fr
+split:       dev
+n_examples:  3
+data_path:   data
+preds_path:  preds
+fewshot src: en-fr
+
+------------------------------------------------------------------------
+EXAMPLE 1
+------------------------------------------------------------------------
+[SYSTEM]
+You are a helpful AI assistant for word alignment.
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+each_0 of_1 them_2 is_3 very_4 complex_5 ,_6 but_7 the_8 link_9 between_10 the_11 two_12 is_13 even_14 more_15 complex_16 which_17 makes_18 the_19 whole_20 situation_21 for_22 most_23 people_24 understandably_25 confusing_26 ._27
+chacun_0 en_1 lui_2 -_3 même_4 est_5 très_6 complexe_7 et_8 le_9 lien_10 entre_11 les_12 deux_13 le_14 est_15 encore_16 davantage_17 de_18 sorte_19 que_20 pour_21 beaucoup_22 la_23 situation_24 présente_25 est_26 confuse_27 ._28
+
+[ASSISTANT]
+{"alignments": [{"source_idx": 0, "target_idxs": [0]}, {"source_idx": 3, "target_idxs": [5]}, {"source_idx": 4, "target_idxs": [6]}, {"source_idx": 5, "target_idxs": [7]}, {"source_idx": 8, "target_idxs": [9]}, {"source_idx": 9, "target_idxs": [10]}, {"source_idx": 10, "target_idxs": [11]}, {"source_idx": 11, "target_idxs": [12]}, {"source_idx": 12, "target_idxs": [13]}, {"source_idx": 13, "target_idxs": [15]}, {"source_idx": 19, "target_idxs": [23]}, {"source_idx": 21, "target_idxs": [24]}, {"source_idx": 22, "target_idxs": [21]}, {"source_idx": 27, "target_idxs": [28]}]}
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+each_0 of_1 them_2 is_3 very_4 complex_5 ,_6 but_7 the_8 link_9 between_10 the_11 two_12 is_13 even_14 more_15 complex_16 which_17 makes_18 the_19 whole_20 situation_21 for_22 most_23 people_24 understandably_25 confusing_26 ._27
+chacun_0 en_1 lui_2 -_3 même_4 est_5 très_6 complexe_7 et_8 le_9 lien_10 entre_11 les_12 deux_13 le_14 est_15 encore_16 davantage_17 de_18 sorte_19 que_20 pour_21 beaucoup_22 la_23 situation_24 présente_25 est_26 confuse_27 ._28
+
+[RESPONSE]
+{"alignments":[{"source_idx":0,"target_idxs":[0]},{"source_idx":3,"target_idxs":[5]},{"source_idx":4,"target_idxs":[6]},{"source_idx":5,"target_idxs":[7]},{"source_idx":7,"target_idxs":[8]},{"source_idx":8,"target_idxs":[9]},{"source_idx":9,"target_idxs":[10]},{"source_idx":10,"target_idxs":[11]},{"source_idx":11,"target_idxs":[12]},{"source_idx":12,"target_idxs":[13]},{"source_idx":13,"target_idxs":[15]},{"source_idx":14,"target_idxs":[16]},{"source_idx":15,"target_idxs":[17]},{"source_idx":16,"target_idxs":[18,19,20]},{"source_idx":19,"target_idxs":[23]},{"source_idx":20,"target_idxs":[24]},{"source_idx":21,"target_idxs":[24]},{"source_idx":22,"target_idxs":[21]},{"source_idx":23,"target_idxs":[22]},{"source_idx":24,"target_idxs":[22]},{"source_idx":25,"target_idxs":[25]},{"source_idx":26,"target_idxs":[27]},{"source_idx":27,"target_idxs":[28]}]}
+
+[PARSED ALIGNMENT]
+[(0, 0), (3, 5), (4, 6), (5, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 15), (14, 16), (15, 17), (16, 18), (16, 19), (16, 20), (19, 23), (20, 24), (21, 24), (22, 21), (23, 22), (24, 22), (25, 25), (26, 27), (27, 28)]
+
+------------------------------------------------------------------------
+EXAMPLE 2
+------------------------------------------------------------------------
+[SYSTEM]
+You are a helpful AI assistant for word alignment.
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+each_0 of_1 them_2 is_3 very_4 complex_5 ,_6 but_7 the_8 link_9 between_10 the_11 two_12 is_13 even_14 more_15 complex_16 which_17 makes_18 the_19 whole_20 situation_21 for_22 most_23 people_24 understandably_25 confusing_26 ._27
+chacun_0 en_1 lui_2 -_3 même_4 est_5 très_6 complexe_7 et_8 le_9 lien_10 entre_11 les_12 deux_13 le_14 est_15 encore_16 davantage_17 de_18 sorte_19 que_20 pour_21 beaucoup_22 la_23 situation_24 présente_25 est_26 confuse_27 ._28
+
+[ASSISTANT]
+{"alignments": [{"source_idx": 0, "target_idxs": [0]}, {"source_idx": 3, "target_idxs": [5]}, {"source_idx": 4, "target_idxs": [6]}, {"source_idx": 5, "target_idxs": [7]}, {"source_idx": 8, "target_idxs": [9]}, {"source_idx": 9, "target_idxs": [10]}, {"source_idx": 10, "target_idxs": [11]}, {"source_idx": 11, "target_idxs": [12]}, {"source_idx": 12, "target_idxs": [13]}, {"source_idx": 13, "target_idxs": [15]}, {"source_idx": 19, "target_idxs": [23]}, {"source_idx": 21, "target_idxs": [24]}, {"source_idx": 22, "target_idxs": [21]}, {"source_idx": 27, "target_idxs": [28]}]}
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+the_0 commissionners_1 went_2 on_3 :_4
+je_0 poursuis_1 la_2 lecture_3 de_4 les_5 recommandations_6 de_7 les_8 commissaires_9 :_10
+
+[RESPONSE]
+{"alignments":[{"source_idx":1,"target_idxs":[9]},{"source_idx":2,"target_idxs":[1]},{"source_idx":4,"target_idxs":[10]}]}
+
+[PARSED ALIGNMENT]
+[(1, 9), (2, 1), (4, 10)]
+
+------------------------------------------------------------------------
+EXAMPLE 3
+------------------------------------------------------------------------
+[SYSTEM]
+You are a helpful AI assistant for word alignment.
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+each_0 of_1 them_2 is_3 very_4 complex_5 ,_6 but_7 the_8 link_9 between_10 the_11 two_12 is_13 even_14 more_15 complex_16 which_17 makes_18 the_19 whole_20 situation_21 for_22 most_23 people_24 understandably_25 confusing_26 ._27
+chacun_0 en_1 lui_2 -_3 même_4 est_5 très_6 complexe_7 et_8 le_9 lien_10 entre_11 les_12 deux_13 le_14 est_15 encore_16 davantage_17 de_18 sorte_19 que_20 pour_21 beaucoup_22 la_23 situation_24 présente_25 est_26 confuse_27 ._28
+
+[ASSISTANT]
+{"alignments": [{"source_idx": 0, "target_idxs": [0]}, {"source_idx": 3, "target_idxs": [5]}, {"source_idx": 4, "target_idxs": [6]}, {"source_idx": 5, "target_idxs": [7]}, {"source_idx": 8, "target_idxs": [9]}, {"source_idx": 9, "target_idxs": [10]}, {"source_idx": 10, "target_idxs": [11]}, {"source_idx": 11, "target_idxs": [12]}, {"source_idx": 12, "target_idxs": [13]}, {"source_idx": 13, "target_idxs": [15]}, {"source_idx": 19, "target_idxs": [23]}, {"source_idx": 21, "target_idxs": [24]}, {"source_idx": 22, "target_idxs": [21]}, {"source_idx": 27, "target_idxs": [28]}]}
+
+[USER]
+Please give me the word alignment information between the following two sentences. The parallel sentences:
+they_0 are_1 constrained_2 by_3 limits_4 which_5 are_6 imposed_7 in_8 order_9 to_10 ensure_11 that_12 the_13 freedom_14 of_15 one_16 person_17 does_18 not_19 violate_20 that_21 of_22 another_23 ._24
+ils_0 sont_1 restreints_2 par_3 certaines_4 limites_5 qui_6 ont_7 été_8 fixées_9 pour_10 garantir_11 que_12 la_13 liberté_14 de_15 une_16 personne_17 ne_18 empiète_19 pas_20 sur_21 celle_22 de_23 une_24 autre_25 ._26
+
+[RESPONSE]
+{"alignments":[{"source_idx":0,"target_idxs":[0]},{"source_idx":1,"target_idxs":[1]},{"source_idx":2,"target_idxs":[2]},{"source_idx":3,"target_idxs":[3]},{"source_idx":4,"target_idxs":[4,5]},{"source_idx":5,"target_idxs":[6]},{"source_idx":6,"target_idxs":[7]},{"source_idx":7,"target_idxs":[8,9]},{"source_idx":9,"target_idxs":[10]},{"source_idx":11,"target_idxs":[11]},{"source_idx":12,"target_idxs":[12]},{"source_idx":13,"target_idxs":[13]},{"source_idx":14,"target_idxs":[14]},{"source_idx":15,"target_idxs":[15]},{"source_idx":16,"target_idxs":[16]},{"source_idx":17,"target_idxs":[17]},{"source_idx":18,"target_idxs":[18]},{"source_idx":19,"target_idxs":[19]},{"source_idx":20,"target_idxs":[20]},{"source_idx":21,"target_idxs":[21,22]},{"source_idx":22,"target_idxs":[23]},{"source_idx":23,"target_idxs":[24,25]},{"source_idx":24,"target_idxs":[26]}]}
+
+[PARSED ALIGNMENT]
+[(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (4, 5), (5, 6), (6, 7), (7, 8), (7, 9), (9, 10), (11, 11), (12, 12), (13, 13), (14, 14), (15, 15), (16, 16), (17, 17), (18, 18), (19, 19), (20, 20), (21, 21), (21, 22), (22, 23), (23, 24), (23, 25), (24, 26)]
+

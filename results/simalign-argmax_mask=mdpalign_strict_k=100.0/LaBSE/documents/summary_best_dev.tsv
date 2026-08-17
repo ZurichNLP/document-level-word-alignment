@@ -1,0 +1,10 @@
+# Model: LaBSE
+# Granularity: documents
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	11	0,971	0,899	0,934	0,060
+en-ja	8	0,549	0,239	0,333	0,667
+en-ro	8	0,960	0,734	0,832	0,168
+en-zh	8	0,865	0,774	0,817	0,183
+la-gr	8	0,645	0,580	0,611	0,389

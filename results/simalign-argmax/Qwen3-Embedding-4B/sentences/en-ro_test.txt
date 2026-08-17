@@ -1,0 +1,9 @@
+Model: Qwen3-Embedding-4B
+Granularity: sentences
+Language Pair: en-ro
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+8            *0.874*     0.488     0.626     0.374
+18             0.795   *0.527*   *0.634*   *0.366*
+28             0.839     0.495     0.623     0.377

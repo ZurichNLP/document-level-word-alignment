@@ -1,0 +1,10 @@
+# Model: parallel-doc-simcse-mmbert-base-en-fr
+# Granularity: documents
+# Split: dev
+# Selection criterion: best F1 (tie-break: lowest AER)
+Language Pair	Best Layer	Precision	Recall	F1	AER
+en-fr	15	0,937	0,879	0,907	0,088
+en-ja	15	0,592	0,217	0,318	0,682
+en-ro	15	0,957	0,690	0,802	0,198
+en-zh	15	0,854	0,727	0,785	0,214
+la-gr	15	0,376	0,323	0,347	0,652

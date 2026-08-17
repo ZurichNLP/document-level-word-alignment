@@ -1,0 +1,8 @@
+Model: LaBSE
+Granularity: sentences
+Language Pair: en-zh
+
+Layer      Precision    Recall        F1       AER
+--------------------------------------------------
+5            *0.880*   *0.819*   *0.848*   *0.151*
+8              0.858     0.815     0.836     0.164
