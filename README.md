@@ -47,7 +47,7 @@ All table scripts print LaTeX to stdout.
 
 | Paper figure                                | How                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1 — SimAlign / MDPAlign / CTFAlign on en-ja | `figures/alignment-viewer.html`, exported by hand                               |
+| 1 — SimAlign / MDPAlign / CTFAlign on en-ja | `python scripts/figure1.py` → `figures/figure1/`                                 |
 | 2 — MDPAlign masks (`fig:mdpalign`)         | `figures/alignment-viewer.html`, exported by hand                               |
 | 3 — CTFAlign schematic (`fig:ctf`)          | `figures/ctfalign-figure-editor.html`, exported by hand                         |
 | 4 — Test AER bars (`fig:test-results`)      | `python scripts/plot_test_bars.py --metric AER --outfile results/test_bars.pdf` |
