@@ -4,7 +4,7 @@
 [![Dataset](https://img.shields.io/badge/Dataset-2E8B57.svg)](https://huggingface.co/datasets/ZurichNLP/document-level-word-alignment)
 [![Demo](https://img.shields.io/badge/Demo-4C8BF5.svg)](https://huggingface.co/spaces/miwytt/ctfalign)
 
-This repository contains the experimental code for the paper *Scaling Unsupervised Word Alignment to Documents with Structural Constraints* (TODO: link). To word align your own documents, use the [CTFAlign package](https://github.com/ZurichNLP/CTFAlign).
+This repository contains the experimental code for the paper *Scaling Unsupervised Word Alignment to Documents via Structural Constraints* (TODO: link). To word align your own documents, use the [CTFAlign package](https://github.com/ZurichNLP/CTFAlign).
 
 ## Installation
 
