@@ -1,10 +1,10 @@
 # Scaling Unsupervised Word Alignment to Documents with Structural Constraints
-[![Paper](https://img.shields.io/badge/Paper-B31B1B.svg)](TODO)
+[![Paper](https://img.shields.io/badge/Paper-B31B1B.svg)](https://arxiv.org/abs/2608.21023)
 [![Package](https://img.shields.io/badge/Package-6A5ACD.svg)](https://github.com/ZurichNLP/CTFAlign)
 [![Dataset](https://img.shields.io/badge/Dataset-2E8B57.svg)](https://huggingface.co/datasets/ZurichNLP/document-level-word-alignment)
 [![Demo](https://img.shields.io/badge/Demo-4C8BF5.svg)](https://huggingface.co/spaces/miwytt/ctfalign)
 
-This repository contains the experimental code for the paper *Scaling Unsupervised Word Alignment to Documents with Structural Constraints* (TODO: link). To word align your own documents, use the [CTFAlign package](https://github.com/ZurichNLP/CTFAlign).
+This repository contains the experimental code for the paper [*Scaling Unsupervised Word Alignment to Documents via Structural Constraints*](https://arxiv.org/abs/2608.21023). To word align your own documents, use the [CTFAlign package](https://github.com/ZurichNLP/CTFAlign).
 
 ## Installation
 
@@ -47,7 +47,7 @@ All table scripts print LaTeX to stdout.
 
 | Paper figure                                | How                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1 — SimAlign / MDPAlign / CTFAlign on en-ja | `figures/alignment-viewer.html`, exported by hand                               |
+| 1 — SimAlign / MDPAlign / CTFAlign on en-ja | `python scripts/figure1.py` → `figures/figure1/`                                 |
 | 2 — MDPAlign masks (`fig:mdpalign`)         | `figures/alignment-viewer.html`, exported by hand                               |
 | 3 — CTFAlign schematic (`fig:ctf`)          | `figures/ctfalign-figure-editor.html`, exported by hand                         |
 | 4 — Test AER bars (`fig:test-results`)      | `python scripts/plot_test_bars.py --metric AER --outfile results/test_bars.pdf` |
@@ -239,10 +239,14 @@ renames its prediction files.
 ## Citation
 
 ```bibtex
-@inproceedings{TODO,
-  title     = {Scaling Unsupervised Word Alignment to Documents with Structural Constraints},
-  author    = {Wastl, Michelle and Vamvas, Jannis and Sennrich, Rico},
-  year      = {2026}
+@misc{wastl2026scalingunsupervisedwordalignment,
+      title={Scaling Unsupervised Word Alignment to Documents via Structural Constraints}, 
+      author={Michelle Wastl and Jannis Vamvas and Rico Sennrich},
+      year={2026},
+      eprint={2608.21023},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2608.21023}, 
 }
 ```
 
