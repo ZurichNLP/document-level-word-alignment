@@ -232,7 +232,7 @@ def apply_mdpalign_fuzzy(similarity_matrix, token_count):
 
 
 
-def ctfalign(similarity_matrix, method, width=0):
+def ctfalign(similarity_matrix, method, width=0, drop_negative=True):
     """
     Like pyramid_hard_lenient but recovered cells also get a ±width buffer,
     matching the treatment of normally-aligned blocks.
@@ -258,10 +258,10 @@ def ctfalign(similarity_matrix, method, width=0):
             ).squeeze(0, 1)
 
         if method == 'simalign-argmax':
-            coarse_alignment = argmax_align(coarse, drop_negative=True)
+            coarse_alignment = argmax_align(coarse, drop_negative=drop_negative)
         elif method == 'simalign-itermax':
             coarse_alignment = iter_max(coarse.cpu().numpy(),
-                                        drop_negative=True)
+                                        drop_negative=drop_negative)
         else:
             raise NotImplementedError("Method not implemented for ctfalign.")
 
@@ -546,22 +546,29 @@ def main():
                         if method == "simalign-argmax":
                             if mask == "ctfalign":
                                 token_alignments = [
-                                ctfalign(sm, "simalign-argmax", width=int(k)) for sm in similarity_matrices
+                                ctfalign(sm, "simalign-argmax", width=int(k),
+                                         drop_negative=True)
+                                for sm in similarity_matrices
                                 ]
                             else:
                                 token_alignments = [
-                                    argmax_align(sm) for sm in similarity_matrices
+                                    argmax_align(sm, drop_negative=True)
+                                    for sm in similarity_matrices
                                 ]
 
                         elif method == "simalign-itermax":
                             max_count = args.max_count
                             if mask == "ctfalign":
                                 token_alignments = [
-                                ctfalign(sm, "simalign-itermax", width=int(k)) for sm in similarity_matrices
+                                ctfalign(sm, "simalign-itermax", width=int(k),
+                                         drop_negative=True)
+                                for sm in similarity_matrices
                                 ]
                             else:
                                 token_alignments = [
-                                    iter_max(sm.numpy(), max_count=max_count) for sm in similarity_matrices
+                                    iter_max(sm.numpy(), max_count=max_count,
+                                             drop_negative=True)
+                                    for sm in similarity_matrices
                                 ]
 
                         _elapsed = _time.perf_counter() - _t0
