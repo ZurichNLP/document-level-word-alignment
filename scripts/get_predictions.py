@@ -51,7 +51,7 @@ def offset_mapping_to_word_ids(offset_mapping, word_boundaries):
 
 
 # SimAlign argmax (Jalili-Sabet et al., 2020)
-def argmax_align(similarity_matrix):
+def argmax_align(similarity_matrix, drop_negative=False):
     en_cz = similarity_matrix.argmax(dim=1)
     cz_en = similarity_matrix.argmax(dim=0)
 
@@ -59,35 +59,61 @@ def argmax_align(similarity_matrix):
     for i, j in enumerate(en_cz):
         j = j.item()
         if cz_en[j] == i:
+            value = float(similarity_matrix[i, j])
+            if drop_negative and value <= 0:
+                continue
             intersection.append((i, j))
     return intersection
 
+def _keep_positive(pairs, matrix, drop_negative):
+    """Drop pairs whose similarity is not strictly positive (see argmax_align)."""
+    kept = []
+    for i, j in pairs:
+        value = float(matrix[i, j])
+        if drop_negative and value <= 0:
+            continue
+        kept.append((i, j))
+    return kept
+
 # SimAlign itermax (Jalili-Sabet et al., 2020): https://github.com/cisnlp/simalign/blob/ca1932a3655e54880f6f92b73c59100c171c31da/simalign/simalign.py#L160
-def iter_max(sim_matrix: np.ndarray, max_count: int=2) -> np.ndarray:
+# SimAlign itermax (Jalili-Sabet et al., 2020): https://github.com/cisnlp/simalign/blob/ca1932a3655e54880f6f92b73c59100c171c31da/simalign/simalign.py#L160
+def _onehot_rows(idx: np.ndarray, n: int) -> np.ndarray:
+    """Row-wise one-hot matrix, i.e. np.eye(n)[idx] without building the n x n identity."""
+    out = np.zeros((idx.shape[0], n))
+    out[np.arange(idx.shape[0]), idx] = 1.0
+    return out
+
+
+def iter_max(sim_matrix: np.ndarray, max_count: int=2, drop_negative: bool=False) -> np.ndarray:
     alpha_ratio = 0.9
     m, n = sim_matrix.shape
-    forward = np.eye(n)[sim_matrix.argmax(axis=1)]  # m x n
-    backward = np.eye(m)[sim_matrix.argmax(axis=0)]  # n x m
+    forward = _onehot_rows(sim_matrix.argmax(axis=1), n)   # m x n
+    backward = _onehot_rows(sim_matrix.argmax(axis=0), m)  # n x m
     inter = forward * backward.transpose()
 
     if min(m, n) <= 2:
         rows, cols = np.where(inter > 0)
-        return list(zip(rows.tolist(), cols.tolist()))
+        return _keep_positive(list(zip(rows.tolist(), cols.tolist())),
+                              sim_matrix, drop_negative)
 
-    new_inter = np.zeros((m, n))
     count = 1
     while count < max_count:
-        mask_x = 1.0 - np.tile(inter.sum(1)[:, np.newaxis], (1, n)).clip(0.0, 1.0)
-        mask_y = 1.0 - np.tile(inter.sum(0)[np.newaxis, :], (m, 1)).clip(0.0, 1.0)
+        # mask_x / mask_y are constant along one axis, so keep them as a column
+        # and a row vector and let broadcasting expand them.
+        mask_x = 1.0 - inter.sum(1)[:, np.newaxis].clip(0.0, 1.0)  # m x 1
+        mask_y = 1.0 - inter.sum(0)[np.newaxis, :].clip(0.0, 1.0)  # 1 x n
+        if mask_x.sum() < 1.0 or mask_y.sum() < 1.0:
+            # Every row (or every column) is already aligned: the original
+            # zeroed both masks here, which yields an empty new_inter and
+            # breaks on the next equality check.
+            break
+
         mask = ((alpha_ratio * mask_x) + (alpha_ratio * mask_y)).clip(0.0, 1.0)
         mask_zeros = 1.0 - ((1.0 - mask_x) * (1.0 - mask_y))
-        if mask_x.sum() < 1.0 or mask_y.sum() < 1.0:
-            mask *= 0.0
-            mask_zeros *= 0.0
 
         new_sim = sim_matrix * mask
-        fwd = np.eye(n)[new_sim.argmax(axis=1)] * mask_zeros
-        bac = np.eye(m)[new_sim.argmax(axis=0)].transpose() * mask_zeros
+        fwd = _onehot_rows(new_sim.argmax(axis=1), n) * mask_zeros
+        bac = _onehot_rows(new_sim.argmax(axis=0), m).transpose() * mask_zeros
         new_inter = fwd * bac
 
         if np.array_equal(inter + new_inter, inter):
@@ -95,8 +121,8 @@ def iter_max(sim_matrix: np.ndarray, max_count: int=2) -> np.ndarray:
         inter = inter + new_inter
         count += 1
     rows, cols = np.where(inter > 0)
-    return list(zip(rows.tolist(), cols.tolist()))
-
+    return _keep_positive(list(zip(rows.tolist(), cols.tolist())),
+                          sim_matrix, drop_negative)
 
 def build_b2w_map(tokenizer, sentence: str) -> list[int]:
     """
@@ -219,18 +245,23 @@ def ctfalign(similarity_matrix, method, width=0):
         n_blocks_h = (m + block_h - 1) // block_h
         n_blocks_w = (n + block_w - 1) // block_w
 
-        coarse = F.avg_pool2d(
-            similarity_matrix[None, None],
-            kernel_size=(block_h, block_w),
-            stride=(block_h, block_w),
-            ceil_mode=True,
-            count_include_pad=False,
-        ).squeeze(0, 1)
+        if block_h == 1 and block_w == 1:
+            # Pooling is the identity here; score token pairs on raw similarities.
+            coarse = similarity_matrix
+        else:
+            coarse = F.avg_pool2d(
+                similarity_matrix[None, None].clamp(min=0),
+                kernel_size=(block_h, block_w),
+                stride=(block_h, block_w),
+                ceil_mode=True,
+                count_include_pad=False,
+            ).squeeze(0, 1)
 
         if method == 'simalign-argmax':
-            coarse_alignment = argmax_align(coarse)
+            coarse_alignment = argmax_align(coarse, drop_negative=True)
         elif method == 'simalign-itermax':
-            coarse_alignment = iter_max(coarse.cpu().numpy())
+            coarse_alignment = iter_max(coarse.cpu().numpy(),
+                                        drop_negative=True)
         else:
             raise NotImplementedError("Method not implemented for ctfalign.")
 
@@ -305,8 +336,7 @@ def main():
     )
 
 
-    device = "cuda:0" if torch.cuda.is_available() else "cpu"
-    print(f"Device: {device}")
+    print("Device: cpu")
     
     best_layers_per_lp_and_model_sents = {
         "en-fr": {
@@ -495,7 +525,7 @@ def main():
                                 if not line:
                                     continue
                                 record = json.loads(line)
-                                raw_matrices.append(torch.tensor(record.pop("similarity_matrices")).clamp(min=0))
+                                raw_matrices.append(torch.tensor(record.pop("similarity_matrices")))
                                 rows.append(record)
                         df = pd.DataFrame(rows)
 
